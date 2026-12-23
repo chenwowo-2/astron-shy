@@ -109,31 +109,68 @@ class CustomChatCompletion(CompletionBase):
         """Consume the full traced run in one task and forward SSE frames."""
         parent_context = Trace.extract_context(trace_context) if trace_context else None
         config = LangfuseConfig.from_env()
-        workflow_id = self.inputs.meta_data.workflow_id
+        meta = self.inputs.meta_data
+        workflow_id = meta.workflow_id
         is_workflow_child = bool(
             trace_context
             and workflow_id
-            and self.inputs.meta_data.caller == "workflow-agent-node"
+            and meta.caller == "workflow-agent-node"
         )
+        scope_key = (
+            f"space:{meta.space_id}"
+            if meta.space_id is not None
+            else f"personal:{self.uid}"
+        )
+        experiment_attrs: dict[str, Any] | None = None
+        if meta.experiment_id:
+            experiment_attrs = {
+                "langfuse.experiment.id": meta.experiment_id,
+                "langfuse.experiment.name": meta.experiment_name or meta.experiment_id,
+                "langfuse.experiment.dataset.id": meta.dataset_id,
+                "metadata": {
+                    "astron_scope_key": scope_key,
+                    "agent_id": self.bot_id,
+                    "version_id": meta.version_id,
+                    "tool_replay_mode": (
+                        meta.eval_tool_policy.mode if meta.eval_tool_policy else "live"
+                    ),
+                },
+            }
+        trace_tags = ["astron-agent", "agent", "agent-root"]
+        if meta.eval_env:
+            trace_tags.append(f"env:{meta.eval_env}")
         trace_attributes = (
             {}
             if is_workflow_child
             else langfuse_trace_attributes(
                 f"agent:{self.app_id}",
                 user_id=self.uid,
-                session_id=self.span.sid,
-                tags=["astron-agent", "agent", "agent-root"],
+                session_id=meta.session_id or self.span.sid,
+                tags=trace_tags,
+                environment=meta.eval_env,
+                version=meta.version_id,
+                experiment_attributes=experiment_attrs,
                 metadata={
                     "app_id": self.app_id,
                     "bot_id": self.bot_id,
+                    "agent_id": self.bot_id,
                     "workflow_id": workflow_id,
+                    "space_id": meta.space_id,
+                    "astron_scope_key": scope_key,
+                    "version_id": meta.version_id,
+                    "run_id": meta.run_id,
                 },
             )
         )
         root_attributes = langfuse_observation_attributes(
             "agent",
             input_value=self.question,
-            metadata={"app_id": self.app_id, "bot_id": self.bot_id},
+            metadata={
+                "app_id": self.app_id,
+                "bot_id": self.bot_id,
+                "astron_scope_key": scope_key,
+                "version_id": meta.version_id,
+            },
         )
         root_attributes.update(trace_attributes)
         output_parts: list[str] = []
@@ -149,6 +186,28 @@ class CustomChatCompletion(CompletionBase):
             attributes=root_attributes,
         ) as sp:
             root_span = sp.get_otlp_span()
+            span_ctx = root_span.get_span_context()
+            trace_id_hex = (
+                f"{span_ctx.trace_id:032x}"
+                if span_ctx and span_ctx.trace_id
+                else ""
+            )
+            if meta.experiment_id and meta.dataset_item_id and span_ctx:
+                exp_item_attrs: dict[str, Any] = {
+                    "langfuse.experiment.item.id": meta.dataset_item_id,
+                    "langfuse.experiment.item.root_observation_id": (
+                        f"{span_ctx.span_id:016x}"
+                    ),
+                }
+                if meta.expected_output and config.capture_input_output:
+                    serialized_expected = serialize_langfuse_value(
+                        meta.expected_output, max_length=config.max_attribute_length
+                    )
+                    if serialized_expected is not None:
+                        exp_item_attrs[
+                            "langfuse.experiment.item.expected_output"
+                        ] = serialized_expected
+                root_span.set_attributes(exp_item_attrs)
             sp.set_attributes(
                 attributes={
                     "app_id": self.app_id,
@@ -157,17 +216,38 @@ class CustomChatCompletion(CompletionBase):
                 }
             )
             sp.add_info_events(
-                {"agent-id": self.bot_id, "caller": self.inputs.meta_data.caller}
+                {"agent-id": self.bot_id, "caller": meta.caller}
             )
             node_trace = await self.build_node_trace(bot_id=self.bot_id, span=sp)
             meter = await self.build_meter(sp)
 
             # Use parent class run_runner method which includes _finalize_run logic
             response_stream = self.run_runner(node_trace, meter, span=sp)
+            trace_id_emitted = False
             try:
                 async with aclosing(response_stream):
                     async for response in response_stream:
                         error_code = _chunk_error_code(response) or error_code
+                        if (
+                            trace_id_hex
+                            and not trace_id_emitted
+                            and response.startswith("data: ")
+                            and not response.startswith("data: [DONE]")
+                        ):
+                            try:
+                                chunk_obj = json.loads(
+                                    response.removeprefix("data: ").strip()
+                                )
+                                if isinstance(chunk_obj, dict):
+                                    chunk_obj["langfuse_trace_id"] = trace_id_hex
+                                    response = (
+                                        "data: "
+                                        + json.dumps(chunk_obj, ensure_ascii=False)
+                                        + "\n\n"
+                                    )
+                                    trace_id_emitted = True
+                            except (TypeError, ValueError):
+                                pass
                         if (
                             config.is_effectively_enabled
                             and config.capture_input_output

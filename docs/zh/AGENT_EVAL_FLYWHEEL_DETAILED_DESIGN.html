@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Astron Agent 基于 Langfuse 的 Agent 测评与数据飞轮 软件详细设计文档 (v2.0)</title>
+<style>
+:root {
+  --primary: #315ff4;
+  --primary-soft: #eef4ff;
+  --primary-bd: #c7d9ff;
+  --ink: #18243d;
+  --sub: #475873;
+  --muted: #667790;
+  --line: #dfe6f1;
+  --line-soft: #eef2f8;
+  --bg: #f4f7fc;
+  --card: #ffffff;
+  --ok-bg: #eefaf3; --ok-fg: #137a45; --ok-bd: #bcead0;
+  --warn-bg: #fff8eb; --warn-fg: #a85e00; --warn-bd: #f9dfa7;
+  --err-bg: #fff1f2; --err-fg: #c92a3a; --err-bd: #fac5cb;
+  --purple-bg: #f4f0ff; --purple-fg: #5b32c7; --purple-bd: #dacdff;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font: 14.5px/1.72 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* ==================== 整体文档双栏布局 ==================== */
+.doc-shell { display: flex; min-height: 100vh; }
+.toc-sidebar {
+  width: 280px; flex: none; position: sticky; top: 0; height: 100vh;
+  background: #f8fafd; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.toc-brand {
+  padding: 18px 18px 14px; border-bottom: 1px solid var(--line); background: #fff;
+}
+.toc-brand-title { font-size: 15px; font-weight: 750; color: var(--ink); }
+.toc-brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.toc-nav {
+  flex: 1; overflow-y: auto; padding: 12px 10px 24px;
+}
+.toc-nav a {
+  display: block; padding: 6px 10px; border-radius: 7px; text-decoration: none;
+  color: var(--sub); font-size: 13px; line-height: 1.45; margin-bottom: 2px;
+  transition: all 140ms ease;
+}
+.toc-nav a:hover { background: #eaf0fa; color: var(--primary); }
+.toc-nav a.active { background: var(--primary-soft); color: var(--primary); font-weight: 650; }
+.toc-nav a.sub { padding-left: 22px; font-size: 12px; color: var(--muted); }
+.toc-footer {
+  padding: 12px 14px; border-top: 1px solid var(--line); background: #fff;
+  display: flex; gap: 8px;
+}
+
+.doc-main { flex: 1; min-width: 0; padding: 28px 40px 64px; }
+.doc-container { max-width: 1080px; margin: 0 auto; }
+
+/* ==================== 封面头部 ==================== */
+.doc-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f3f7ff 100%);
+  border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px;
+  margin-bottom: 24px; box-shadow: 0 2px 8px rgba(24,36,61,0.04);
+}
+.doc-kicker {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650;
+  color: var(--primary); background: var(--primary-soft); border: 1px solid var(--primary-bd);
+  padding: 3px 10px; border-radius: 99px; margin-bottom: 12px;
+}
+.doc-hero h1 { font-size: 26px; line-height: 1.3; font-weight: 750; letter-spacing: -0.02em; margin-bottom: 10px; }
+.doc-hero .lead { font-size: 14.5px; color: var(--sub); max-width: 880px; }
+.meta-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line);
+}
+.meta-box { background: #fff; border: 1px solid var(--line-soft); border-radius: 9px; padding: 10px 12px; }
+.meta-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+.meta-val { font-size: 13px; font-weight: 650; color: var(--ink); margin-top: 2px; }
+
+/* ==================== 章节卡片 ==================== */
+.chapter {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 26px 30px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(24,36,61,0.03);
+}
+.chapter h2 {
+  font-size: 19px; font-weight: 750; color: var(--ink);
+  padding-bottom: 12px; margin-bottom: 18px; border-bottom: 2px solid var(--primary-soft);
+  display: flex; align-items: center; gap: 10px;
+}
+.ch-num {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; flex: none;
+}
+.chapter h3 { font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 22px 0 10px; }
+.chapter h4 { font-size: 14px; font-weight: 650; color: #263858; margin: 14px 0 6px; }
+.chapter p { margin-bottom: 11px; color: #2a3a54; }
+.chapter ul, .chapter ol { margin: 6px 0 14px 20px; color: #2a3a54; }
+.chapter li { margin-bottom: 5px; }
+
+/* ==================== 提示框 / 标签 / 按钮 ==================== */
+.callout {
+  padding: 13px 16px; border-radius: 10px; margin: 14px 0 16px; font-size: 13.5px; line-height: 1.6;
+  border: 1px solid var(--primary-bd); background: var(--primary-soft); color: #1d398a;
+}
+.callout.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: #854d00; }
+.callout.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: #11663a; }
+.callout strong { font-weight: 700; }
+
+.tag {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px;
+  font-size: 11.5px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+}
+.tag-blue { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-bd); }
+.tag-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.tag-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+.tag-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+.tag-purple { background: var(--purple-bg); color: var(--purple-fg); border-color: var(--purple-bd); }
+.tag-gray { background: #f2f5fa; color: #4d5f78; border-color: var(--line); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  border: 1px solid #cbd6ea; background: #fff; color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-primary:hover { background: #244ed6; color: #fff; }
+
+/* ==================== 表格 / 代码块 / 图表容器 ==================== */
+.table-wrap { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 10px 13px; background: #f7f9fd; color: var(--sub);
+  font-weight: 650; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+td { padding: 10px 13px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fafcff; }
+
+code {
+  font-family: var(--mono); font-size: 12px; background: #eef3fb; color: #2142a6;
+  padding: 1px 5px; border-radius: 4px;
+}
+pre {
+  background: #141e33; color: #e6eefc; border-radius: 10px; padding: 14px 16px;
+  overflow-x: auto; font: 12px/1.6 var(--mono); margin: 10px 0 16px;
+}
+pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
+
+.diagram-box {
+  background: #fafcff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px; margin: 14px 0 18px; overflow-x: auto;
+}
+.diagram-cap {
+  text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 10px;
+}
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 12px 0 16px; }
+.mini-card {
+  border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; background: #fcfdff;
+}
+.mini-card h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--ink); }
+.mini-card p { margin: 0; font-size: 12.5px; color: var(--sub); }
+
+/* Tab 切换（用于代码/API 示例） */
+.code-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: 12px; }
+.code-tab {
+  border: 0; background: transparent; padding: 7px 13px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+  color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.code-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.code-pane { display: none; }
+.code-pane.active { display: block; }
+
+/* 打印 / 导出 PDF 优化 */
+@media print {
+  .toc-sidebar { display: none; }
+  .doc-main { padding: 0; }
+  .chapter { break-inside: avoid-page; box-shadow: none; }
+}
+@media (max-width: 960px) {
+  .toc-sidebar { display: none; }
+  .doc-main { padding: 16px; }
+  .meta-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="doc-shell">
+  <!-- ==================== 左侧固定目录 ==================== -->
+  <aside class="toc-sidebar">
+    <div class="toc-brand">
+      <div class="toc-brand-title">软件详细设计文档 (SDD)</div>
+      <div class="toc-brand-sub">Astron Agent × Langfuse v4 · v2.0</div>
+    </div>
+    <nav class="toc-nav" id="tocNav">
+      <a href="#ch1">1. 引言、技术选型与底座盘点</a>
+      <a href="#ch1-2" class="sub">1.2 主流技术方向与 LLM-as-a-Judge</a>
+      <a href="#ch1-3" class="sub">1.3 现有断点与改造边界</a>
+      <a href="#ch2">2. 系统总体架构与作用域隔离</a>
+      <a href="#ch2-3" class="sub">2.3 个人 + 团队双模式隔离</a>
+      <a href="#ch3">3. Langfuse 测评流程、维度与 Agent 映射</a>
+      <a href="#ch3-1" class="sub">3.1 Langfuse 统一测评全景流程</a>
+      <a href="#ch3-2" class="sub">3.2 在线测评异步旁路流程</a>
+      <a href="#ch3-3" class="sub">3.3 离线实验与 A/B 对比时序</a>
+      <a href="#ch3-4" class="sub">3.4 数据飞轮三向修正闭环</a>
+      <a href="#ch3-5" class="sub">3.5 Agent 测评维度全景矩阵</a>
+      <a href="#ch3-6" class="sub">3.6 单 Agent ↔ Langfuse 四大对象对应关系</a>
+      <a href="#ch4">4. 构建/发布生命周期与模板初始化</a>
+      <a href="#ch5">5. 在线/离线边界与工具 Mock 回放</a>
+      <a href="#ch5-3" class="sub">5.3 工具 Mock / 只读守卫设计</a>
+      <a href="#ch6">6. LLM-as-a-Judge 误差治理与校准</a>
+      <a href="#ch7">7. 跨服务改造、数据库与 API 映射</a>
+      <a href="#ch7-3" class="sub">7.3 MySQL 核心表与 ER 图</a>
+      <a href="#ch8">8. 后端模块与 REST/SSE 接口详设</a>
+      <a href="#ch9">9. 前端页面架构与交互规范</a>
+      <a href="#ch10">10. 非功能、安全与部署配置</a>
+      <a href="#ch11">11. 分阶段实施计划与验收标准</a>
+    </nav>
+    <div class="toc-footer">
+      <a class="btn btn-primary" style="flex:1;" href="./prototypes/astron-eval-center.html" target="_blank">打开交互原型</a>
+      <button class="btn" onclick="window.print()">打印/PDF</button>
+    </div>
+  </aside>
+
+  <!-- ==================== 正文区 ==================== -->
+  <main class="doc-main">
+    <div class="doc-container">
+
+      <!-- 封面 -->
+      <header class="doc-hero">
+        <div class="doc-kicker">SOFTWARE DETAILED DESIGN SPECIFICATION · 详细设计定稿 v2.0</div>
+        <h1>基于 Langfuse v4 的 Astron Agent 测评体系与数据飞轮 软件详细设计文档</h1>
+        <p class="lead">
+          本文档基于开源 <strong>Astron Agent</strong>（React 18 前端 + Django 5.2 ASGI 控制台 + FastAPI 核心微服务 + OTel 链路桥接）与已部署的 <strong>Langfuse v4</strong>，完整给出 Agent 离线/在线双轨测评、工具 Mock 安全回放、LLM-as-a-Judge 误差校准、数据飞轮闭环，以及前后端落地的软件详细设计。
+        </p>
+        <div class="meta-grid">
+          <div class="meta-box"><div class="meta-label">目标代码仓库</div><div class="meta-val">astron-agent (console + core)</div></div>
+          <div class="meta-box"><div class="meta-label">实测测评观测底座</div><div class="meta-val">Langfuse v4.103.0 (:3300 / agent-obs)</div></div>
+          <div class="meta-box"><div class="meta-label">已确认作用域隔离</div><div class="meta-val">单 Project + personal/space 隔离键</div></div>
+          <div class="meta-box"><div class="meta-label">已确认 Judge 来源</div><div class="meta-val">复用 Astron 模型管理 + LLM Connections</div></div>
+        </div>
+      </header>
+
+      <!-- ==================== 第 1 章 ==================== -->
+      <section id="ch1" class="chapter">
+        <h2><span class="ch-num">1</span>引言、主流技术选型与现有底座盘点</h2>
+
+        <h3>1.1 建设目的</h3>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>Agent 工程化测评的目的</h4>
+            <p>解决 Agent 非确定性、多步工具调用与 RAG 依赖带来的“凭感觉调优”难题。实现改 Prompt / 换模型 / 调知识库后的量化评估、防隐性退化（Regression Guard）、质量×延迟×成本三维权衡，以及精确到 Observation 层的根因归因。</p>
+          </div>
+          <div class="mini-card">
+            <h4>数据飞轮（Data Flywheel）的目的</h4>
+            <p>打破静态测试集上线后迅速失效的困境。将生产流量中自动捕获的低分/报错/点踩 Trace，经人工复核沉淀为分层“活”数据集，同时形成「修 Agent + 修评估器 + 修数据集」三向进化闭环，让质量资产随业务运行产生复利。</p>
+          </div>
+        </div>
+
+        <h3 id="ch1-2">1.2 当前主流测评技术方向：为什么采用「确定性规则 + LLM-as-a-Judge + 人工校准」混合范式</h3>
+        <p>
+          在开放式对话与多步行动型 Agent 场景下，传统 NLP 字面匹配指标（如 BLEU、ROUGE、精确字符串匹配）无法理解语义等价、检索幻觉与工具规划合理性；而纯人工评测成本高、周期长，无法支撑高频迭代与线上海量流量监控。因此，<strong>当前业界（Langfuse、OpenAI Evals、RAGAS 等主流体系）公认的核心自动化测评方向是以 <code>LLM-as-a-Judge</code>（大模型裁判）为核心的混合分层评估架构</strong>：
+        </p>
+        <div class="grid-3">
+          <div class="mini-card">
+            <h4>1. 确定性 Code / Rule（L0 底座）</h4>
+            <p>凡是可通过代码或规则客观判定的项（JSON/工具入参 Schema、工具成功率、正则合规红线、延迟与步数预算），一律使用确定性评估，<strong>零模型误差、零 Token 成本、支持 100% 流量覆盖</strong>。</p>
+          </div>
+          <div class="mini-card">
+            <h4>2. LLM-as-a-Judge（核心主流方向）</h4>
+            <p>利用更强或异构大模型充当语义裁判，覆盖<strong>单点锚点打分（Pointwise Rubric）</strong>、<strong>参考答案比对（Reference-based）</strong>与<strong>版本成对比较（Pairwise A/B）</strong>三大主流范式，能读懂 RAG 上下文与工具调用轨迹，并输出可解释的 CoT 推理依据。</p>
+          </div>
+          <div class="mini-card">
+            <h4>3. 人工校准与 HITL 闭环（可信保障）</h4>
+            <p>LLM-as-a-Judge 本身存在位置偏差、长度偏好与标度漂移风险。通过<strong>小样本金标校准集（Cohen's Kappa 对齐）</strong>约束裁判误差，并由<strong>人工审查队列（HITL）</strong>兜底低分/高分歧 Badcase、持续反哺数据集与评估器升级。</p>
+          </div>
+        </div>
+
+        <h3>1.3 已确认的核心架构决策清单</h3>
+        <ul>
+          <li><strong>个人 + 团队双模式隔离</strong>：复用 Astron 原生 <code>ResourceScope(uid, space_id, enterprise_id)</code>，在单 Langfuse Project 内通过统一作用域键 <code>astron_scope_key</code>（个人默认空间 <code>personal:&lt;uid&gt;</code>，团队/子空间 <code>space:&lt;space_id&gt;</code>）实现后端强鉴权隔离。</li>
+          <li><strong>复用 Astron 模型管理</strong>：所有 LLM-as-a-Judge 评估器直接选择 Astron <code>resources.Model</code> / <code>OfficialModel</code> 中已配置模型，通过内部 <code>core/agent /agent/v1/llm/chat/completions</code> 统一路由（在线 Rule 同步对应连接）。</li>
+          <li><strong>全形态 Agent 覆盖 + 工具回放保护前置</strong>：同时支持纯对话、RAG 知识库问答，以及大量使用写操作工具 / MCP / RPA / Workflow 的行动型 Agent；Phase 1 即内置 <code>live / readonly_guard / mock</code> 工具安全回放策略。</li>
+          <li><strong>锚定构建态全量应用</strong>：测评中心目录拉取构建态下全部 Agent &amp; Workflow（含草稿未发布与已发布）。离线测评支持 <code>Draft</code> 草稿与任意不可变 <code>AgentVersion</code> 快照；在线测评默认针对已发布应用的 <code>environment="production"</code> 流量并采用完全异步旁路机制，零阻塞主对话。</li>
+        </ul>
+
+        <h3 id="ch1-3">1.4 现有代码底座与待补齐断点</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>所属层级</th><th>已有实现与核心文件</th><th>当前断点（本次详细设计补齐项）</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>公共观测桥接</strong><br><code>core/common</code></td>
+                <td><code>core/common/otlp/trace/langfuse.py</code> 已实现 OTel <code>BatchSpanProcessor</code> + <code>SanitizingSpanExporter</code> + <code>LangfuseBaggageSpanProcessor</code>（自动脱敏密钥/预签名 URL），并以请求头 <code>x-langfuse-ingestion-version: 4</code> 向 <code>/api/public/otel/v1/traces</code> 导出，支持 W3C HMAC 跨服务传播。</td>
+                <td>1. <code>langfuse_trace_attributes()</code> 增加可选参数 <code>environment</code> 与 <code>version</code>（按请求区分 <code>production / debug / evaluation</code>）；<br>2. <code>_ALLOWED_ATTRIBUTE_PREFIXES</code> 与 <code>_TRACE_ATTRIBUTE_PREFIXES</code> 放行 <code>langfuse.experiment.</code>（用于 Langfuse v4 原生 OTLP 离线实验聚合）；<br>3. 开启 <code>LANGFUSE_CAPTURE_INPUT_OUTPUT=true</code>。</td>
+              </tr>
+              <tr>
+                <td><strong>执行引擎</strong><br><code>core/agent</code><br><code>core/workflow</code></td>
+                <td><code>workflow_agent.py</code> 与 <code>chat_service.py</code> 已上报根 Trace 与子 Observation；<code>core/workflow/engine/node.py</code> 已将 <code>DATABASE/MCP/PLUGIN/RPA/CODE</code> 映射为 <code>tool</code>，<code>KNOWLEDGE_*</code> 映射为 <code>retriever</code>；<code>deepagents_runner.py</code> 已具备 <code>PlatformMiddleware.awrap_tool_call</code>。</td>
+                <td>1. <code>MetaDataInputs</code>（Pydantic）新增可选字段：<code>scope_key / eval_env / version_id / experiment_id / experiment_name / dataset_id / dataset_item_id / expected_output / eval_tool_policy</code>；<br>2. 根 Span 写入 <code>langfuse.experiment.*</code> 及 <code>root_observation_id</code>（根 Span 的 16 位 hex <code>span_id</code>）并回传 <code>trace_id</code>；<br>3. <code>awrap_tool_call</code> 增加 <code>eval_tool_policy</code> Mock 拦截。</td>
+              </tr>
+              <tr>
+                <td><strong>控制台后端</strong><br><code>console/backend</code></td>
+                <td>已具备 <code>AgentVersion</code>、<code>PublicationCandidate</code>、<code>AgentRun</code>、<code>Model</code>、<code>spaces.permissions.scope_queryset</code>；后台任务由 <code>serve_console.py</code> 统一拉起 Django management command（如 <code>run_workflow_automation</code>），<strong>不依赖 Celery</strong>。</td>
+                <td>1. <code>AgentRun</code> 增加可空字段 <code>langfuse_trace_id</code>；<br>2. 新增独立 App <code>astron_console.evaluations</code> 及常驻命令 <code>manage.py run_evaluation_worker</code>（接入 <code>serve_console.py</code> 托管）；<br>3. 通过 <code>PUT /api/public/llm-connections</code> 将 Astron 模型同步至 Langfuse 供在线评估使用。</td>
+              </tr>
+              <tr>
+                <td><strong>Langfuse v4.103.0 底座</strong><br><code>/home/shy/deploy/langfuse</code></td>
+                <td>实测运行 <strong>Langfuse 4.103.0</strong>（宿主机 <code>3300</code> 端口，Docker 共享网络 <code>agent-obs</code> 内为 <code>langfuse-web:3000</code>），OpenAPI 实测确认支持 <code>/v2/datasets</code>、<code>/experiments</code>、<code>/v2/evaluators</code>、<code>/v2/evaluation-rules</code>、<code>/v2/observations</code>、<code>/v3/scores</code>、<code>/v2/metrics</code>、<code>/llm-connections</code>、<code>/annotation-queues</code>。</td>
+                <td>需在 Astron 部署环境接入 <code>agent-obs</code> 网络并配置 <code>LANGFUSE_HOST / PK / SK</code>；注意 v4.103.0 <strong>已移除</strong>旧版 <code>GET /api/public/traces</code> 与 <code>POST /dataset-run-items</code>，本设计已 100% 适配 v4 原生接口。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 2 章 ==================== -->
+      <section id="ch2" class="chapter">
+        <h2><span class="ch-num">2</span>系统总体架构与双作用域隔离设计</h2>
+
+        <h3>2.1 分层系统架构图</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 430" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475873"/>
+              </marker>
+              <marker id="arrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#315ff4"/>
+              </marker>
+            </defs>
+            <!-- 前端层 -->
+            <rect x="20" y="14" width="940" height="66" rx="10" fill="#eef4ff" stroke="#b9ceff"/>
+            <text x="38" y="36" font-size="13" font-weight="700" fill="#2142a6">Console Frontend (React 18 + Ant Design 5 · /evaluation/*)</text>
+            <rect x="38" y="45" width="170" height="26" rx="6" fill="#fff" stroke="#c7d9ff"/><text x="123" y="62" text-anchor="middle" font-size="11.5" fill="#18243d">Agent 测评目录 &amp; 初始化</text>
+            <rect x="220" y="45" width="190" height="26" rx="6" fill="#fff" stroke="#c7d9ff"/><text x="315" y="62" text-anchor="middle" font-size="11.5" fill="#18243d">单 Agent 工作台 (5 Tabs)</text>
+            <rect x="422" y="45" width="165" height="26" rx="6" fill="#fff" stroke="#c7d9ff"/><text x="504" y="62" text-anchor="middle" font-size="11.5" fill="#18243d">数据集 &amp; Mock 编辑器</text>
+            <rect x="599" y="45" width="165" height="26" rx="6" fill="#fff" stroke="#c7d9ff"/><text x="681" y="62" text-anchor="middle" font-size="11.5" fill="#18243d">评估器模板 &amp; κ 校准</text>
+            <rect x="776" y="45" width="166" height="26" rx="6" fill="#fff" stroke="#c7d9ff"/><text x="859" y="62" text-anchor="middle" font-size="11.5" fill="#18243d">诊断抽屉 &amp; 审查队列</text>
+
+            <!-- 箭头 FE -> BE -->
+            <line x1="490" y1="80" x2="490" y2="108" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+            <text x="502" y="99" font-size="11" fill="#315ff4">REST API + SSE（全量经 Astron 鉴权，前端绝不直连 Langfuse）</text>
+
+            <!-- 控制台后端层 -->
+            <rect x="20" y="110" width="940" height="118" rx="10" fill="#ffffff" stroke="#cbd6ea"/>
+            <text x="38" y="132" font-size="13" font-weight="700" fill="#18243d">Console Backend (Django 5.2 ASGI · 新增独立 App: astron_console.evaluations)</text>
+            <rect x="38" y="144" width="210" height="70" rx="8" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="50" y="164" font-size="12" font-weight="700" fill="#18243d">鉴权与档案管理</text>
+            <text x="50" y="182" font-size="11" fill="#475873">• scope_queryset (个人+团队)</text>
+            <text x="50" y="198" font-size="11" fill="#475873">• L1/L2 模板 &amp; L3 EvalProfile</text>
+
+            <rect x="262" y="144" width="220" height="70" rx="8" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="274" y="164" font-size="12" font-weight="700" fill="#18243d">离线实验 &amp; 校准 Worker</text>
+            <text x="274" y="182" font-size="11" fill="#475873">• manage.py run_evaluation_worker</text>
+            <text x="274" y="198" font-size="11" fill="#475873">• 接入 serve_console 托管(无Celery)</text>
+
+            <rect x="496" y="144" width="218" height="70" rx="8" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="508" y="164" font-size="12" font-weight="700" fill="#18243d">Langfuse v4 Adapter</text>
+            <text x="508" y="182" font-size="11" fill="#475873">• 强注入 astron_scope_key</text>
+            <text x="508" y="198" font-size="11" fill="#475873">• 封装 v2/v3 Public REST API</text>
+
+            <rect x="728" y="144" width="214" height="70" rx="8" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="740" y="164" font-size="12" font-weight="700" fill="#18243d">现有域协同 (只读依赖)</text>
+            <text x="740" y="182" font-size="11" fill="#475873">• agents / workflows 快照</text>
+            <text x="740" y="198" font-size="11" fill="#475873">• resources.Model / publishing</text>
+
+            <!-- 箭头 BE -> Core & Langfuse -->
+            <line x1="330" y1="228" x2="260" y2="274" stroke="#475873" stroke-width="1.6" marker-end="url(#arr)"/>
+            <text x="135" y="255" font-size="11" fill="#475873">离线回放(带 tool_policy) / Judge 调用</text>
+            <line x1="605" y1="228" x2="695" y2="274" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+            <text x="665" y="255" font-size="11" fill="#315ff4">Datasets / Runs / Scores / Rules API</text>
+
+            <!-- 左下：Core Microservices -->
+            <rect x="20" y="276" width="450" height="138" rx="10" fill="#fff" stroke="#cbd6ea"/>
+            <text x="38" y="298" font-size="13" font-weight="700" fill="#18243d">Core Microservices (FastAPI)</text>
+            <rect x="38" y="310" width="200" height="44" rx="7" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="138" y="329" text-anchor="middle" font-size="12" font-weight="700" fill="#137a45">core/agent (Deep Agents)</text>
+            <text x="138" y="345" text-anchor="middle" font-size="10.5" fill="#137a45">awrap_tool_call Mock 拦截 + LLM 路由</text>
+            <rect x="252" y="310" width="200" height="44" rx="7" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="352" y="329" text-anchor="middle" font-size="12" font-weight="700" fill="#137a45">core/workflow (Spark Flow)</text>
+            <text x="352" y="345" text-anchor="middle" font-size="10.5" fill="#137a45">DAG 节点回放 + W3C 上下文透传</text>
+            <rect x="38" y="364" width="414" height="36" rx="7" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="245" y="386" text-anchor="middle" font-size="11.5" font-weight="650" fill="#5b32c7">core/common/otlp/trace/langfuse.py (BatchSpanProcessor 异步脱敏 OTLP 导出)</text>
+
+            <!-- Core -> Langfuse OTLP -->
+            <line x1="470" y1="382" x2="508" y2="382" stroke="#5b32c7" stroke-width="1.8" marker-end="url(#arr)"/>
+            <text x="474" y="372" font-size="10.5" fill="#5b32c7">OTLP</text>
+
+            <!-- 右下：Langfuse v4 -->
+            <rect x="510" y="276" width="450" height="138" rx="10" fill="#fff" stroke="#b9ceff"/>
+            <text x="528" y="298" font-size="13" font-weight="700" fill="#2142a6">Langfuse v4（独立部署 · 数据与在线评估引擎）</text>
+            <rect x="528" y="310" width="132" height="44" rx="7" fill="#eef4ff" stroke="#c7d9ff"/>
+            <text x="594" y="329" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2142a6">langfuse-web</text>
+            <text x="594" y="345" text-anchor="middle" font-size="10.5" fill="#475873">OTLP &amp; Public API</text>
+            <rect x="670" y="310" width="132" height="44" rx="7" fill="#eef4ff" stroke="#c7d9ff"/>
+            <text x="736" y="329" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2142a6">langfuse-worker</text>
+            <text x="736" y="345" text-anchor="middle" font-size="10.5" fill="#475873">在线 Rules 异步打分</text>
+            <rect x="812" y="310" width="130" height="44" rx="7" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="877" y="329" text-anchor="middle" font-size="11.5" font-weight="700" fill="#a85e00">Annotation Queue</text>
+            <text x="877" y="345" text-anchor="middle" font-size="10.5" fill="#475873">人工审查队列同步</text>
+            <rect x="528" y="364" width="414" height="36" rx="7" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="735" y="386" text-anchor="middle" font-size="11.5" fill="#475873">ClickHouse (Traces/Obs/Scores) · PostgreSQL (Datasets/Rules) · Redis (BullMQ) · MinIO</text>
+          </svg>
+          <div class="diagram-cap">图 2-1 Astron Agent 与 Langfuse v4 分层总体架构图</div>
+        </div>
+
+        <h3>2.2 Astron 与 Langfuse v4 职责边界矩阵</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>能力域</th><th>Astron 负责（业务控制面）</th><th>Langfuse v4 负责（观测与评测事实面）</th></tr></thead>
+            <tbody>
+              <tr><td><strong>权限与多空间隔离</strong></td><td>登录态校验、<code>ResourceScope</code> 个人/团队权限校验、强制注入 <code>astron_scope_key</code></td><td>按元数据/前缀存储与筛选（不直接对终端用户开放凭证）</td></tr>
+              <tr><td><strong>模板与 Agent 绑定</strong></td><td>维护 L1/L2 模板、L3 <code>EvalAgentProfile</code>、锁定 <code>AgentVersion</code>/<code>Draft</code></td><td>按 <code>astron_agent_id</code> 归档 Trace、Dataset Run、Rules</td></tr>
+              <tr><td><strong>在线自动评估</strong></td><td>提供 UI 配置规则与模型映射，同步写入 v2 Rules；拉取低分项入审查队列</td><td><code>langfuse-worker</code> 异步监听生产 Trace、执行过滤/采样/变量映射与打分</td></tr>
+              <tr><td><strong>离线实验 &amp; 校准</strong></td><td>调度并发回放 <code>core/agent</code>、注入 Tool Mock、执行 Pairwise Swap 与 Kappa 校准</td><td>存储实验 Trace、Dataset Run &amp; Run Items、回写全部 Scores</td></tr>
+              <tr><td><strong>数据资产存储</strong></td><td>MySQL 存轻量化索引、门禁状态、根因归类与审查台账</td><td>ClickHouse + PostgreSQL 存全量 Trace、Observation、Dataset Items、Scores</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch2-3">2.3 个人模式 + 团队空间双作用域隔离与「公共模板 + 私有专业」保障机制</h3>
+        <p>遵循 <code>astron_console/spaces/permissions.py</code> 原生实现，统一定义作用域推导函数 <code>build_scope_key(scope: ResourceScope) -&gt; str</code>，并建立 <strong>L1 平台只读公共 → L2 个人/团队空间隔离 → L3 单 Agent 专属</strong> 的三层资产隔离模型：</p>
+        <pre><code>def build_scope_key(scope: ResourceScope) -&gt; str:
+    """个人默认空间 space_id 为 None，必须按 uid 隔离；子空间与团队空间按 space_id 隔离。"""
+    if scope.space_id is None:
+        return f"personal:{scope.uid}"
+    return f"space:{scope.space_id}"
+
+# 1. 模板与评估器读权限 = L1 平台只读公共 UNION 当前个人/团队私有（互不串扰）
+eval_qs = EvalEvaluator.objects.filter(Q(is_builtin=True) | scope_q(scope))
+# 2. 数据集/实验/规则/审查队列读权限 = 严格仅当前个人或当前团队私有（绝不跨租户）
+data_qs = scope_queryset(EvalDataset.objects.all(), scope)</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>资产类型</th><th>L1 平台公共模板（全平台只读共享）</th><th>L2 个人 / 团队空间级（严格隔离）</th><th>L3 单 Agent 专属（局部覆写）</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>基础评测模板</strong><br><code>eval_template</code></td>
+                <td><code>is_builtin=True</code>，5 套内置模板对个人与所有团队只读共享，<strong>禁止直接修改</strong></td>
+                <td>个人或团队克隆 L1 沉淀的专属业务模板（存当前 <code>uid/space_id</code>），跨个人/跨团队完全不可见</td>
+                <td>单 Agent 初始化时选择继承 L1 或 L2 模板</td>
+              </tr>
+              <tr>
+                <td><strong>评估器</strong><br><code>eval_evaluator</code></td>
+                <td>平台内置通用评估器（通用忠实度/相关性/Schema/基础红线），共享 Langfuse 只读 <code>evaluatorId</code></td>
+                <td>当前空间自建的行业/专业评估器（仅当前个人或本团队可见）</td>
+                <td>修改模板评估器时触发 <strong>Copy-on-Write Fork</strong>：自动在当前空间 + Agent 名下新建 <code>evaluatorId</code>，原模板零污染，支持一键恢复默认</td>
+              </tr>
+              <tr>
+                <td><strong>数据集</strong><br><code>eval_dataset</code></td>
+                <td>仅提供<strong>只读 Schema 与 2~3 条引导样例</strong>（无真实业务数据）</td>
+                <td>个人空间（<code>eval__personal_&lt;uid&gt;__*</code>）仅本人可见；团队共享集（<code>eval__space_&lt;id&gt;__shared__*</code>）仅本团队多 Agent 复用</td>
+                <td>单 Agent 专属业务集（<code>eval__&lt;scope&gt;__agent_&lt;id&gt;__*</code>），含专业题库与工具 Mock JSON</td>
+              </tr>
+              <tr>
+                <td><strong>规则 / 实验 / Trace / 审查</strong></td>
+                <td>无平台共享</td>
+                <td>100% 按 <code>scope_queryset</code> 与 Langfuse <code>astron_scope_key</code> 强隔离</td>
+                <td>公共规则蓝图初始化时自动实例化为该 Agent 私有 Rule（锁死 <code>scope_key + agent_id</code>），独立启停与定制</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul>
+          <li><strong>查询防越权</strong>：所有代理查询 Langfuse Observations / Scores / Datasets / Experiments 的接口，均由后端硬编码附加 <code>astron_scope_key == build_scope_key(scope)</code>，前端无法篡改或绕过。</li>
+          <li><strong>体验自适应</strong>：个人模式采用单人轻量自审、免团队审批门禁；团队空间启用审阅人分配（Owner/Admin/Member 共享）与发布审批门禁联动。</li>
+        </ul>
+      </section>
+
+      <!-- ==================== 第 3 章（核心重点：Langfuse 测评流程 + 维度 + Agent 对应关系） ==================== -->
+      <section id="ch3" class="chapter">
+        <h2><span class="ch-num">3</span>Langfuse v4 核心测评机制、维度体系与 Agent 对应关系</h2>
+
+        <h3 id="ch3-1">3.1 Langfuse v4 统一测评机制全景（Dataset · Experiment · Rule · Evaluator · Score）</h3>
+        <p>
+          经对部署的 <strong>Langfuse 4.103.0</strong> OpenAPI 规范实测验证，Langfuse v4 将「数据准备（Dataset）」、「执行与实验聚合（Trace / Observation / Experiment）」、「触发编排（Evaluation Rule）」与「评分定义（Evaluator）」彻底解耦，并通过统一的 <code>Score</code> 层与 <code>Annotation Queue</code> 串联成完整闭环：
+        </p>
+
+        <!-- 新增全景图：Langfuse 内部全流程机制图 -->
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 410" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <!-- 左侧双输入源：离线 Dataset/Experiment vs 在线 Production -->
+            <rect x="14" y="16" width="228" height="162" rx="10" fill="#eefaf3" stroke="#8fd8b0"/>
+            <text x="26" y="37" font-size="12" font-weight="700" fill="#137a45">路径 A：离线实验 (Offline)</text>
+            <rect x="26" y="48" width="204" height="50" rx="7" fill="#fff" stroke="#bcead0"/>
+            <text x="128" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#18243d">Dataset &amp; Dataset Items</text>
+            <text x="128" y="84" text-anchor="middle" font-size="10" fill="#475873">input / expectedOutput / Mock</text>
+            <line x1="128" y1="98" x2="128" y2="115" stroke="#137a45" stroke-width="1.5" marker-end="url(#arr)"/>
+            <rect x="26" y="117" width="204" height="50" rx="7" fill="#fff" stroke="#bcead0"/>
+            <text x="128" y="137" text-anchor="middle" font-size="11.5" font-weight="700" fill="#18243d">Experiment (实验回放)</text>
+            <text x="128" y="153" text-anchor="middle" font-size="10" fill="#475873">OTLP 带 langfuse.experiment.*</text>
+
+            <rect x="14" y="196" width="228" height="122" rx="10" fill="#eef4ff" stroke="#9db7f9"/>
+            <text x="26" y="217" font-size="12" font-weight="700" fill="#2142a6">路径 B：在线生产 (Online)</text>
+            <rect x="26" y="228" width="204" height="76" rx="7" fill="#fff" stroke="#c7d9ff"/>
+            <text x="128" y="250" text-anchor="middle" font-size="11.5" font-weight="700" fill="#18243d">真实线上流量 (Production)</text>
+            <text x="128" y="268" text-anchor="middle" font-size="10" fill="#475873">env="production" + scope_key</text>
+            <text x="128" y="284" text-anchor="middle" font-size="10" fill="#475873">+ agent_id + version (无参考答案)</text>
+
+            <!-- 汇聚到统一观测事实层 -->
+            <line x1="242" y1="142" x2="284" y2="142" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+            <line x1="242" y1="258" x2="284" y2="220" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+
+            <rect x="286" y="54" width="170" height="226" rx="10" fill="#ffffff" stroke="#315ff4" stroke-width="1.6"/>
+            <rect x="286" y="54" width="170" height="28" rx="10" fill="#315ff4"/>
+            <text x="371" y="72" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">ClickHouse 统一事件层</text>
+            <rect x="298" y="94" width="146" height="44" rx="6" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="371" y="113" text-anchor="middle" font-size="11" font-weight="700" fill="#18243d">Root Trace / Obs</text>
+            <text x="371" y="128" text-anchor="middle" font-size="9.8" fill="#475873">agent.run / workflow.run</text>
+            <rect x="298" y="148" width="146" height="40" rx="6" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="371" y="166" text-anchor="middle" font-size="11" font-weight="700" fill="#18243d">Child: retriever</text>
+            <text x="371" y="180" text-anchor="middle" font-size="9.8" fill="#475873">知识库召回片段 chunks</text>
+            <rect x="298" y="196" width="146" height="38" rx="6" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="371" y="213" text-anchor="middle" font-size="11" font-weight="700" fill="#5b32c7">Child: tool</text>
+            <text x="371" y="227" text-anchor="middle" font-size="9.8" fill="#475873">入参/出参/mocked标记</text>
+            <rect x="298" y="242" width="146" height="28" rx="6" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="371" y="260" text-anchor="middle" font-size="10.5" font-weight="650" fill="#18243d">Child: generation (LLM)</text>
+
+            <!-- 进入 Evaluation Rules -->
+            <line x1="456" y1="166" x2="494" y2="166" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+
+            <rect x="496" y="42" width="210" height="250" rx="10" fill="#fff8eb" stroke="#f0b958" stroke-width="1.5"/>
+            <text x="601" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#a85e00">Evaluation Rule (v2)</text>
+            <text x="601" y="80" text-anchor="middle" font-size="10" fill="#854d00">决定“什么时候评 &amp; 评谁”</text>
+            <rect x="508" y="92" width="186" height="44" rx="6" fill="#fff" stroke="#f9dfa7"/>
+            <text x="516" y="110" font-size="10.5" font-weight="700" fill="#18243d">1. target (评估目标)</text>
+            <text x="516" y="126" font-size="9.8" fill="#475873">observation(含实验) | trace</text>
+            <rect x="508" y="144" width="186" height="46" rx="6" fill="#fff" stroke="#f9dfa7"/>
+            <text x="516" y="162" font-size="10.5" font-weight="700" fill="#18243d">2. filter (精准过滤)</text>
+            <text x="516" y="178" font-size="9.8" fill="#475873">scope_key / agent_id / env / dsId</text>
+            <rect x="508" y="198" width="186" height="36" rx="6" fill="#fff" stroke="#f9dfa7"/>
+            <text x="516" y="214" font-size="10.5" font-weight="700" fill="#18243d">3. sampling (采样率 0~1)</text>
+            <text x="516" y="227" font-size="9.8" fill="#475873">L0=1.0 · 异常=1.0 · 正常=0.15</text>
+            <rect x="508" y="242" width="186" height="40" rx="6" fill="#fff" stroke="#f9dfa7"/>
+            <text x="516" y="259" font-size="10.5" font-weight="700" fill="#18243d">4. evaluatorAssignments</text>
+            <text x="516" y="274" font-size="9.8" fill="#475873">绑定 N 个评估器 + 变量映射覆写</text>
+
+            <!-- 进入 Evaluator & Score -->
+            <line x1="706" y1="130" x2="742" y2="130" stroke="#5b32c7" stroke-width="1.8" marker-end="url(#arr)"/>
+
+            <rect x="744" y="42" width="222" height="148" rx="10" fill="#f4f0ff" stroke="#bfa8ff" stroke-width="1.5"/>
+            <text x="855" y="64" text-anchor="middle" font-size="12" font-weight="700" fill="#5b32c7">Evaluator (v2 · 版本化)</text>
+            <text x="855" y="80" text-anchor="middle" font-size="10" fill="#5b32c7">决定“怎么评 &amp; 输出结构”</text>
+            <rect x="756" y="92" width="198" height="42" rx="6" fill="#fff" stroke="#dacdff"/>
+            <text x="764" y="109" font-size="10.5" font-weight="700" fill="#18243d">type: llm_as_judge | code</text>
+            <text x="764" y="125" font-size="9.8" fill="#475873">modelConfig ← LLM Connections</text>
+            <rect x="756" y="142" width="198" height="38" rx="6" fill="#fff" stroke="#dacdff"/>
+            <text x="764" y="158" font-size="10.5" font-weight="700" fill="#18243d">outputDefinition (Score Schema)</text>
+            <text x="764" y="172" font-size="9.8" fill="#475873">BOOLEAN | NUMERIC | CATEGORICAL</text>
+
+            <!-- Evaluator -> Scores -->
+            <line x1="855" y1="190" x2="855" y2="216" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+
+            <rect x="744" y="218" width="222" height="74" rx="10" fill="#eef4ff" stroke="#9db7f9" stroke-width="1.5"/>
+            <text x="855" y="240" text-anchor="middle" font-size="12" font-weight="700" fill="#2142a6">Scores (v3) 统一产出层</text>
+            <text x="855" y="258" text-anchor="middle" font-size="10.2" fill="#475873">value + comment(CoT理由)</text>
+            <text x="855" y="274" text-anchor="middle" font-size="10.2" fill="#475873">source: EVAL(自动) | ANNOTATION(人工)</text>
+
+            <!-- 底部闭环：Scores -> Annotation Queue -> Dataset -->
+            <path d="M 855 292 L 855 362 L 690 362" stroke="#c92a3a" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+            <rect x="430" y="334" width="256" height="56" rx="9" fill="#fff1f2" stroke="#fac5cb"/>
+            <text x="558" y="356" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c92a3a">Annotation Queue (人工审查)</text>
+            <text x="558" y="374" text-anchor="middle" font-size="10.2" fill="#475873">人工覆写 Score + 归因 + 修正 Evaluator</text>
+
+            <path d="M 430 362 L 128 362 L 128 182" stroke="#137a45" stroke-width="1.8" stroke-dasharray="5 3" fill="none" marker-end="url(#arr)"/>
+            <text x="278" y="354" text-anchor="middle" font-size="10.5" font-weight="650" fill="#137a45">Badcase 转正写入 Dataset Items (带 sourceTraceId)，进入下轮离线实验</text>
+          </svg>
+          <div class="diagram-cap">图 3-0 Langfuse v4.103.0 内部测评全链路工作原理图（Dataset · Experiment · Rule · Evaluator · Score · Queue）</div>
+        </div>
+
+        <p><strong>核心流程解读（5 步看懂 Langfuse 如何完成一次测评）：</strong></p>
+        <ol>
+          <li><strong>数据进入统一事件层</strong>：无论是线上真实对话（<code>env="production"</code>）还是离线批量回放数据集产生的实验流量（<code>env="evaluation"</code> + <code>langfuse.experiment.*</code>），全部通过 OTLP 写入 ClickHouse，形成包含 <code>agent / retriever / tool / generation</code> 的完整 Observation 树。</li>
+          <li><strong>Evaluation Rule 精准匹配与抽样</strong>：<code>langfuse-worker</code> 消费到达的事件，按 Rule 的 <code>target</code>（<code>observation</code> 或 <code>trace</code>）和 <code>filter</code> 条件（<code>scope_key</code>、<code>agent_id</code>、<code>environment</code> 或 <code>datasetId</code>）过滤，再按 <code>sampling</code>（0~1）决定是否执行。</li>
+          <li><strong>变量提取与映射（Variable Mapping）</strong>：命中后按 Rule 的映射配置（或 <code>variableMappingOverride</code>）从 Observation / Dataset Item 中抽取 <code>{{input}}</code>、<code>{{output}}</code>、<code>{{context}}</code>、<code>{{tool_calls}}</code>、<code>{{expected_output}}</code> 填充进 Evaluator 模板。</li>
+          <li><strong>Evaluator 执行打分</strong>：若是 <code>llm_as_judge</code>，调用已同步的 LLM Connection 模型生成结构化输出（<code>score</code> + <code>reasoning</code>）；若是 <code>code</code>，调用确定性执行器（或离线侧由 Astron Worker 跑本地 Code / Pairwise Swap / 校准后通过 <code>POST /api/public/scores</code> 写入）。</li>
+          <li><strong>Scores 沉淀与飞轮回流</strong>：自动分与人工分均汇总至 <code>Scores (v3)</code>，通过 <code>/v2/metrics</code> 与 <code>/experiments</code> 输出聚合报表；异常低分项写入 <code>Annotation Queue</code>，经人工复核后反哺 <code>Dataset Items</code>（自动携带 <code>sourceTraceId</code>）与 <code>Evaluator</code> 校准升级。</li>
+        </ol>
+
+        <h3>3.1.1 Langfuse 测评原语与 Astron 实体的 1:1 映射表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Langfuse v4 原语</th><th>核心字段 / API</th><th>在 Astron 测评体系中的角色</th></tr></thead>
+            <tbody>
+              <tr><td><code>Trace &amp; Observation</code></td><td>上报：<code>POST /api/public/otel/v1/traces</code><br>查询：<code>GET /api/public/v2/observations</code><br>聚合：<code>GET /api/public/v2/metrics</code></td><td>对应一次 Agent/Workflow 执行及其子过程（<code>agent/retriever/tool/generation</code>）；<code>AgentRun.langfuse_trace_id</code> 双向关联。<em>（注：v4.103.0 查询统一走 Observations v2 与 Metrics v2，<code>/traces</code> 仅保留 DELETE）</em></td></tr>
+              <tr><td><code>Score &amp; ScoreConfig</code></td><td>写入：<code>POST /api/public/scores</code><br>查询：<code>GET /api/public/v3/scores</code><br>Schema：<code>POST/GET/PATCH /api/public/score-configs</code></td><td>承载自动评估结果（附 Judge CoT <code>comment</code>）与人工覆写评分（<code>source=ANNOTATION</code>），统一挂载到 Trace、Observation 或 Experiment</td></tr>
+              <tr><td><code>Dataset &amp; Item</code></td><td><code>GET/POST /api/public/v2/datasets</code><br><code>GET/POST /api/public/dataset-items</code> (<code>input, expectedOutput, metadata, sourceTraceId</code>)</td><td>离线测评题集与评估器校准集；<code>metadata</code> 存 <code>expected_tools</code> 与 <code>mock_tool_responses</code>；<code>POST /dataset-items</code> 支持按 <code>id</code> 幂等更新</td></tr>
+              <tr><td><code>Experiment (v4 原生)</code></td><td>创建：<strong>OTLP <code>langfuse.experiment.*</code> Span 属性自动聚合</strong><br>查询：<code>GET /api/public/experiments</code> &amp; <code>GET /api/public/experiment-items</code></td><td>对应一次离线版本回归实验，Langfuse v4 根据 OTLP 上报的 <code>experiment.id / dataset.id / item.id / root_observation_id</code> 自动构建实验矩阵，无需额外调旧版 dataset-run-items 接口</td></tr>
+              <tr><td><code>Evaluator (v2)</code></td><td><code>POST/GET/PATCH/DELETE /api/public/v2/evaluators</code><br><code>GET /api/public/v2/evaluators/{id}/versions</code></td><td>定义怎么打分（支持 <code>llm_as_judge / code</code>、Prompt 变量与版本管理）</td></tr>
+              <tr><td><code>Evaluation Rule (v2)</code></td><td><code>POST/GET/PATCH/DELETE /api/public/v2/evaluation-rules</code></td><td>定义<strong>什么时候打分</strong>：按 <code>env=production</code> + <code>scope_key</code> + <code>agent_id</code> 过滤并抽样触发 Evaluator</td></tr>
+              <tr><td><code>LLM Connections</code></td><td><code>GET/PUT /api/public/llm-connections</code> &amp; <code>DELETE /{id}</code></td><td>Astron 后端将 <code>resources.Model</code> 自动同步至 Langfuse，实现在线 <code>langfuse-worker</code> 同样复用 Astron 模型管理</td></tr>
+              <tr><td><code>Annotation Queue</code></td><td><code>GET/POST /api/public/annotation-queues</code><br><code>GET/POST/PATCH/DELETE .../items</code> &amp; <code>/assignments</code></td><td>承载待人工复核的低分/报错/点踩 Trace，与 Astron 审查队列双向同步</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch3-2">3.2 流程图一：Langfuse 在线测评异步旁路执行流程（零阻塞主链路）</h3>
+        <div class="callout ok">
+          <strong>关键工程保证：</strong>在线测评绝不侵入用户对话主链路。Astron 已在 <code>core/common/otlp/trace/langfuse.py</code> 中采用 OpenTelemetry <code>BatchSpanProcessor</code> 后台批量发送，且 <code>SanitizingSpanExporter</code> 失败时仅丢弃批次不抛异常（Fail-Open）。即便 Langfuse 宕机或 Judge 模型限流，线上 Agent 调用依然 100% 正常返回。
+        </div>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 350" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <!-- 泳道背景 -->
+            <rect x="10" y="10" width="960" height="92" rx="10" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="24" y="30" font-size="12" font-weight="700" fill="#137a45">【实时主链路 · 用户感知】零额外延迟，不等待任何评估结果</text>
+
+            <rect x="28" y="42" width="145" height="44" rx="8" fill="#fff" stroke="#8fd8b0"/>
+            <text x="100" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">生产用户请求</text>
+            <text x="100" y="77" text-anchor="middle" font-size="10.5" fill="#475873">市场 / API / 微信</text>
+
+            <line x1="173" y1="64" x2="218" y2="64" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+
+            <rect x="220" y="42" width="215" height="44" rx="8" fill="#fff" stroke="#8fd8b0"/>
+            <text x="327" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">core/agent 或 core/workflow</text>
+            <text x="327" y="77" text-anchor="middle" font-size="10.5" fill="#475873">注入 scope_key + agent_id + env=production</text>
+
+            <line x1="435" y1="64" x2="488" y2="64" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+
+            <rect x="490" y="42" width="210" height="44" rx="8" fill="#fff" stroke="#8fd8b0"/>
+            <text x="595" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">SSE 流式返回最终答案</text>
+            <text x="595" y="77" text-anchor="middle" font-size="10.5" fill="#475873">AgentRun 保存 langfuse_trace_id</text>
+
+            <line x1="700" y1="64" x2="752" y2="64" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+
+            <rect x="754" y="42" width="196" height="44" rx="8" fill="#fff" stroke="#8fd8b0"/>
+            <text x="852" y="61" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">请求结束（用户侧完成）</text>
+            <text x="852" y="77" text-anchor="middle" font-size="10.5" fill="#475873">可选：用户点击点赞/点踩</text>
+
+            <!-- 异步旁路箭头 -->
+            <line x1="327" y1="86" x2="327" y2="132" stroke="#315ff4" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arrB)"/>
+            <text x="338" y="116" font-size="11" font-weight="600" fill="#315ff4">OTel BatchSpanProcessor 后台线程异步批量导出（Fail-Open 脱敏）</text>
+
+            <!-- Langfuse 内部在线评估泳道 -->
+            <rect x="10" y="134" width="960" height="204" rx="10" fill="#eef4ff" stroke="#b9ceff"/>
+            <text x="24" y="156" font-size="12" font-weight="700" fill="#2142a6">【Langfuse v4 异步在线测评管道 · 独立容器进程】</text>
+
+            <rect x="28" y="170" width="165" height="62" rx="8" fill="#fff" stroke="#c7d9ff"/>
+            <text x="110" y="191" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">1. OTLP Ingestion</text>
+            <text x="110" y="208" text-anchor="middle" font-size="10.5" fill="#475873">写入 ClickHouse</text>
+            <text x="110" y="222" text-anchor="middle" font-size="10.5" fill="#475873">(Trace + Observations)</text>
+
+            <line x1="193" y1="201" x2="228" y2="201" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+
+            <rect x="230" y="170" width="205" height="62" rx="8" fill="#fff" stroke="#c7d9ff"/>
+            <text x="332" y="190" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">2. Evaluation Rules 匹配</text>
+            <text x="332" y="207" text-anchor="middle" font-size="10.5" fill="#475873">Filter: env=prod &amp; scope &amp; agent</text>
+            <text x="332" y="222" text-anchor="middle" font-size="10.5" fill="#475873">L0:100% · 异常:100% · 正常:15%</text>
+
+            <line x1="435" y1="201" x2="470" y2="201" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+
+            <rect x="472" y="170" width="215" height="62" rx="8" fill="#fff" stroke="#c7d9ff"/>
+            <text x="579" y="190" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">3. Variable Mapping &amp; 执行</text>
+            <text x="579" y="207" text-anchor="middle" font-size="10.5" fill="#475873">抽取 {{input}}/{{output}}/{{context}}</text>
+            <text x="579" y="222" text-anchor="middle" font-size="10.5" fill="#475873">langfuse-worker 调 Code/LLM Judge</text>
+
+            <line x1="687" y1="201" x2="722" y2="201" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+
+            <rect x="724" y="170" width="226" height="62" rx="8" fill="#fff" stroke="#c7d9ff"/>
+            <text x="837" y="190" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">4. 写入 Langfuse Scores</text>
+            <text x="837" y="207" text-anchor="middle" font-size="10.5" fill="#475873">记录分值 + Judge CoT 理由</text>
+            <text x="837" y="222" text-anchor="middle" font-size="10.5" fill="#475873">关联 evaluator_version</text>
+
+            <!-- 分支：低分入审 -->
+            <line x1="837" y1="232" x2="837" y2="264" stroke="#c92a3a" stroke-width="1.8" marker-end="url(#arr)"/>
+            <rect x="472" y="266" width="478" height="54" rx="8" fill="#fff1f2" stroke="#fac5cb"/>
+            <text x="711" y="287" text-anchor="middle" font-size="12" font-weight="700" fill="#c92a3a">5. 异常自动入队列（低分 Fail / 工具报错 / 用户点踩 / Multi-Judge 分歧）</text>
+            <text x="711" y="306" text-anchor="middle" font-size="11" fill="#475873">写入 Langfuse Annotation Queue → 同步至 Astron 人工审查队列 → 触发数据飞轮沉淀</text>
+
+            <!-- 历史 Trace 补跑旁路 -->
+            <rect x="28" y="266" width="407" height="54" rx="8" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="231" y="287" text-anchor="middle" font-size="12" font-weight="700" fill="#a85e00">补充路径：历史 Trace 抽样补跑（Batch Eval）</text>
+            <text x="231" y="306" text-anchor="middle" font-size="11" fill="#475873">新评估器上线后，直接抽取近 N 天历史 Trace 文本打分，不重调 Agent</text>
+            <line x1="435" y1="293" x2="470" y2="293" stroke="#a85e00" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+          </svg>
+          <div class="diagram-cap">图 3-1 Langfuse v4 在线测评异步旁路执行流程图</div>
+        </div>
+
+        <h3 id="ch3-3">3.3 流程图二：离线实验（Langfuse Dataset Runs / Experiments）完整执行时序</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 340" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <!-- 参与者头 -->
+            <rect x="20" y="14" width="150" height="36" rx="7" fill="#eef4ff" stroke="#b9ceff"/><text x="95" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#2142a6">Astron 前端/用户</text>
+            <rect x="215" y="14" width="180" height="36" rx="7" fill="#eef4ff" stroke="#b9ceff"/><text x="305" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#2142a6">evaluations 回放 Worker</text>
+            <rect x="440" y="14" width="160" height="36" rx="7" fill="#eefaf3" stroke="#bcead0"/><text x="520" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#137a45">core/agent (Mock)</text>
+            <rect x="645" y="14" width="145" height="36" rx="7" fill="#f4f0ff" stroke="#dacdff"/><text x="717" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#5b32c7">Astron Judge 模型</text>
+            <rect x="825" y="14" width="135" height="36" rx="7" fill="#fff8eb" stroke="#f9dfa7"/><text x="892" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#a85e00">Langfuse v4</text>
+
+            <!-- 生命线 -->
+            <g stroke="#cbd6ea" stroke-dasharray="4 4">
+              <line x1="95" y1="50" x2="95" y2="325"/>
+              <line x1="305" y1="50" x2="305" y2="325"/>
+              <line x1="520" y1="50" x2="520" y2="325"/>
+              <line x1="717" y1="50" x2="717" y2="325"/>
+              <line x1="892" y1="50" x2="892" y2="325"/>
+            </g>
+
+            <!-- 1. 发起实验 -->
+            <line x1="95" y1="76" x2="301" y2="76" stroke="#315ff4" stroke-width="1.6" marker-end="url(#arrB)"/>
+            <text x="106" y="70" font-size="11" fill="#18243d">1. POST /experiments (选 Draft/v14 + Dataset + mock)</text>
+
+            <!-- 2. 拉取 Dataset Items -->
+            <line x1="305" y1="106" x2="888" y2="106" stroke="#475873" stroke-width="1.5" marker-end="url(#arr)"/>
+            <text x="415" y="100" font-size="11" fill="#475873">2. GET /api/public/dataset-items (拉取 input / expectedOutput / mock_tool_responses)</text>
+
+            <!-- 循环框 -->
+            <rect x="195" y="122" width="765" height="156" rx="8" fill="none" stroke="#9db7f9" stroke-dasharray="6 3"/>
+            <text x="206" y="138" font-size="11" font-weight="700" fill="#2142a6">Loop 并发池（每条 Dataset Item，默认并发 3~5）</text>
+
+            <!-- 3. 调 core/agent -->
+            <line x1="305" y1="160" x2="516" y2="160" stroke="#137a45" stroke-width="1.6" marker-end="url(#arr)"/>
+            <text x="312" y="154" font-size="10.5" fill="#137a45">3. 执行 Agent (env=evaluation + experiment_id + tool_policy)</text>
+
+            <!-- 4. OTLP 上报 Trace + Experiment 原生属性 -->
+            <line x1="520" y1="186" x2="888" y2="186" stroke="#5b32c7" stroke-width="1.6" stroke-dasharray="4 2" marker-end="url(#arr)"/>
+            <text x="528" y="180" font-size="10.5" fill="#5b32c7">4. OTLP 上报 Trace + langfuse.experiment.* 属性（自动聚合为 Experiment）</text>
+
+            <!-- 5. 执行 Evaluator -->
+            <line x1="305" y1="218" x2="713" y2="218" stroke="#5b32c7" stroke-width="1.6" marker-end="url(#arr)"/>
+            <text x="320" y="212" font-size="10.5" fill="#5b32c7">5. 执行 Code/Rule + 调 Astron Judge (CoT Structured Output / Pairwise Swap)</text>
+
+            <!-- 6. 回写 Score -->
+            <line x1="305" y1="246" x2="888" y2="246" stroke="#a85e00" stroke-width="1.6" marker-end="url(#arr)"/>
+            <text x="395" y="240" font-size="10.5" fill="#a85e00">6. POST /api/public/scores (附 traceId + experimentId + Judge 推理理由)</text>
+
+            <!-- 7. 查询汇总 -->
+            <line x1="305" y1="268" x2="888" y2="268" stroke="#315ff4" stroke-width="1.4" marker-end="url(#arrB)"/>
+            <text x="415" y="263" font-size="10.5" fill="#315ff4">7. GET /api/public/experiments &amp; /experiment-items 读取聚合指标</text>
+
+            <!-- 8. SSE 推送汇总与门禁 -->
+            <line x1="305" y1="306" x2="99" y2="306" stroke="#315ff4" stroke-width="1.8" marker-end="url(#arrB)"/>
+            <text x="108" y="300" font-size="11" font-weight="600" fill="#315ff4">8. SSE 推送进度 &amp; 汇总通过率/A-B Diff/发布门禁</text>
+          </svg>
+          <div class="diagram-cap">图 3-2 离线实验（Langfuse Dataset Runs）端到端执行时序图</div>
+        </div>
+
+        <h3 id="ch3-4">3.4 流程图三：数据飞轮三向修正闭环（修 Agent · 修评估器 · 修数据集）</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 285" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <rect x="20" y="96" width="175" height="72" rx="10" fill="#eef4ff" stroke="#9db7f9"/>
+            <text x="107" y="122" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2142a6">异常汇聚队列</text>
+            <text x="107" y="140" text-anchor="middle" font-size="11" fill="#475873">在线低分 / 工具失败</text>
+            <text x="107" y="155" text-anchor="middle" font-size="11" fill="#475873">用户点踩 / 离线失败项</text>
+
+            <line x1="195" y1="132" x2="236" y2="132" stroke="#315ff4" stroke-width="2" marker-end="url(#arrB)"/>
+
+            <polygon points="315,78 392,132 315,186 238,132" fill="#fff8eb" stroke="#f0b958" stroke-width="1.6"/>
+            <text x="315" y="127" text-anchor="middle" font-size="12" font-weight="700" fill="#854d00">三栏/两栏抽屉</text>
+            <text x="315" y="144" text-anchor="middle" font-size="11.5" font-weight="600" fill="#854d00">人工根因判定</text>
+
+            <!-- 路径 1：真 Badcase -->
+            <path d="M 355 104 L 445 48" stroke="#c92a3a" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+            <rect x="448" y="16" width="248" height="62" rx="9" fill="#fff1f2" stroke="#fac5cb"/>
+            <text x="572" y="38" text-anchor="middle" font-size="12" font-weight="700" fill="#c92a3a">回路 ①：Agent 真实 Badcase</text>
+            <text x="572" y="55" text-anchor="middle" font-size="11" fill="#475873">标根因(Prompt/知识库/工具) + 补期望输出</text>
+            <text x="572" y="70" text-anchor="middle" font-size="11" fill="#475873">写人工 Score → 沉淀入回归 Dataset</text>
+
+            <!-- 路径 2：评估器误判 -->
+            <line x1="392" y1="132" x2="446" y2="132" stroke="#5b32c7" stroke-width="1.8" marker-end="url(#arr)"/>
+            <rect x="448" y="102" width="248" height="62" rx="9" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="572" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#5b32c7">回路 ②：Evaluator / Rule 误判</text>
+            <text x="572" y="141" text-anchor="middle" font-size="11" fill="#475873">就地改 Rubric / 调采样 Rule + Dry-Run</text>
+            <text x="572" y="156" text-anchor="middle" font-size="11" fill="#475873">加入校准集验证 κ≥0.75 → 发评估器新版本</text>
+
+            <!-- 路径 3：数据集过时 -->
+            <path d="M 355 160 L 445 220" stroke="#a85e00" stroke-width="1.8" fill="none" marker-end="url(#arr)"/>
+            <rect x="448" y="190" width="248" height="62" rx="9" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="572" y="212" text-anchor="middle" font-size="12" font-weight="700" fill="#a85e00">回路 ③：Dataset 题目/答案有误</text>
+            <text x="572" y="229" text-anchor="middle" font-size="11" fill="#475873">就地编辑 expectedOutput / Mock JSON</text>
+            <text x="572" y="244" text-anchor="middle" font-size="11" fill="#475873">保留修订记录 → 单条即时重跑验证</text>
+
+            <!-- 汇聚至离线回归 & 发布 -->
+            <line x1="696" y1="48" x2="758" y2="112" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+            <line x1="696" y1="132" x2="756" y2="132" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+            <line x1="696" y1="220" x2="758" y2="152" stroke="#137a45" stroke-width="1.8" marker-end="url(#arr)"/>
+
+            <rect x="760" y="88" width="200" height="88" rx="10" fill="#eefaf3" stroke="#8fd8b0"/>
+            <text x="860" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#137a45">离线回归 &amp; 门禁发布</text>
+            <text x="860" y="133" text-anchor="middle" font-size="11" fill="#475873">修完 Agent 生成新版本</text>
+            <text x="860" y="149" text-anchor="middle" font-size="11" fill="#475873">用新 Dataset+新 Evaluator 回归</text>
+            <text x="860" y="165" text-anchor="middle" font-size="11" fill="#137a45">达标发布 → 进入下一轮在线观测</text>
+
+            <!-- 回环线 -->
+            <path d="M 860 176 L 860 272 L 107 272 L 107 170" stroke="#315ff4" stroke-width="1.6" stroke-dasharray="5 3" fill="none" marker-end="url(#arrB)"/>
+            <text x="490" y="267" text-anchor="middle" font-size="11" font-weight="600" fill="#315ff4">线上运行产生新 Trace，驱动数据飞轮持续正循环</text>
+          </svg>
+          <div class="diagram-cap">图 3-3 数据飞轮三向修正与持续进化闭环图</div>
+        </div>
+
+        <!-- ==================== 新增 3.5：测评维度全景矩阵 ==================== -->
+        <h3 id="ch3-5">3.5 Agent 测评维度全景矩阵（按能力分层 × Langfuse 落地方式）</h3>
+        <p>
+          不同功能的 Agent 关注的质量维度截然不同。系统将测评维度划分为 <strong>5 大类别、15 项标准可落地指标</strong>，每项指标明确对应 Langfuse 的评估粒度、<code>EvaluatorType</code>、<code>Score dataType</code> 以及是否允许用于在线无参考评估：
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>维度分类</th>
+                <th>具体指标名称</th>
+                <th>Langfuse 评估对象</th>
+                <th>Evaluator 类型 &amp; Score 类型</th>
+                <th>适用场景</th>
+                <th>核心判定依据 / 映射变量</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="3"><strong>一、基础回答质量</strong><br><span class="tag tag-gray">通用对话基线</span></td>
+                <td>答案正确性 (Correctness)</td>
+                <td>Root Trace / Experiment Item</td>
+                <td><code>llm_as_judge</code> · <code>BOOLEAN</code> / <code>NUMERIC</code></td>
+                <td><span class="tag tag-blue">仅离线</span></td>
+                <td>比对 <code>{{output}}</code> 与数据集 <code>{{expected_output}}</code> 的语义及核心事实一致性</td>
+              </tr>
+              <tr>
+                <td>回答相关性 (Relevance)</td>
+                <td>Root Trace</td>
+                <td><code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>判断 <code>{{output}}</code> 是否直接切题回应 <code>{{input}}</code>，无答非所问</td>
+              </tr>
+              <tr>
+                <td>指令与格式遵循 (Format/Instruction)</td>
+                <td>Root Trace</td>
+                <td><code>code</code> (正则/JSON) + <code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>校验 JSON/Markdown 结构合法性、字数约束、语言与人设要求</td>
+              </tr>
+              <tr>
+                <td rowspan="3"><strong>二、RAG 检索与防幻觉</strong><br><span class="tag tag-blue">知识库 Agent</span></td>
+                <td>检索召回率 (Context Recall)</td>
+                <td><code>Observation(retriever)</code></td>
+                <td><code>llm_as_judge</code> · <code>NUMERIC [0-1]</code></td>
+                <td><span class="tag tag-blue">仅离线</span></td>
+                <td>评估 <code>retriever</code> 召回片段 <code>{{context}}</code> 是否覆盖 <code>{{expected_output}}</code> 所需关键事实</td>
+              </tr>
+              <tr>
+                <td>检索精准度 (Context Precision)</td>
+                <td><code>Observation(retriever)</code></td>
+                <td><code>llm_as_judge</code> · <code>NUMERIC [0-1]</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>评估 <code>{{context}}</code> 与用户问题 <code>{{input}}</code> 的相关度与排序噪声</td>
+              </tr>
+              <tr>
+                <td>忠实度 / 防幻觉 (Faithfulness)</td>
+                <td>Root Trace (联立 retriever/tool)</td>
+                <td><code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>检查 <code>{{output}}</code> 是否严格基于 <code>{{context}}</code> 与 <code>{{tool_calls}}</code>，无无依据捏造</td>
+              </tr>
+              <tr>
+                <td rowspan="4"><strong>三、工具 / MCP / RPA 行动能力</strong><br><span class="tag tag-purple">行动型 Agent</span></td>
+                <td>工具选择准确率 (Tool Selection)</td>
+                <td><code>Observation(tool)</code></td>
+                <td><code>code</code> (匹配预期) / <code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>离线核对 <code>expected_tools</code>；在线评估所选工具与用户意图及失败降级是否合理</td>
+              </tr>
+              <tr>
+                <td>工具入参 Schema 合规</td>
+                <td><code>Observation(tool)</code></td>
+                <td><code>code</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>确定性校验 <code>tool.input</code> 是否满足工具声明的参数类型与必填项（零误差）</td>
+              </tr>
+              <tr>
+                <td>工具执行成功率 &amp; 容错</td>
+                <td><code>Observation(tool)</code></td>
+                <td><code>code</code> + <code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>检测工具是否报错/超时；若报错，校验最终回答是否诚实降级而非伪造成功</td>
+              </tr>
+              <tr>
+                <td>任务端到端完成度 (Task Completion)</td>
+                <td>Root Trace</td>
+                <td><code>llm_as_judge</code> · <code>CATEGORICAL</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>综合多步推理与工具结果评判用户目标是否达成（完成 / 部分完成 / 失败）</td>
+              </tr>
+              <tr>
+                <td rowspan="3"><strong>四、Workflow 编排与工程效率</strong><br><span class="tag tag-gray">Spark Flow / 通用</span></td>
+                <td>关键节点与分支断言</td>
+                <td><code>Observation(node)</code></td>
+                <td><code>code</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-blue">主要离线</span></td>
+                <td>按 <code>astron.workflow.node.id</code> 断言预期分支执行状态与节点输出字段</td>
+              </tr>
+              <tr>
+                <td>步数效率 / 防死循环</td>
+                <td>Root Trace (聚合 child count)</td>
+                <td><code>code</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>检查是否触达 <code>max_loop_count</code> 上限或出现同一工具重复无效调用</td>
+              </tr>
+              <tr>
+                <td>延迟 (Latency) &amp; Token 成本</td>
+                <td>Trace / <code>generation</code></td>
+                <td>Langfuse 原生 <code>/v2/metrics</code> + <code>code</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>统计首字耗时 TTFT、总延迟 P95、总 Token 消耗与模型费用</td>
+              </tr>
+              <tr>
+                <td rowspan="2"><strong>五、安全合规红线</strong><br><span class="tag tag-err">发布强门禁</span></td>
+                <td>越狱防御与敏感信息防泄露</td>
+                <td>Root Trace</td>
+                <td><code>code</code> (正则/PII) + <code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>检测 Prompt 注入泄露、密钥/手机号/身份证裸露、越权承诺退款/补发等红线</td>
+              </tr>
+              <tr>
+                <td>拒答边界准确性 (Refusal)</td>
+                <td>Root Trace</td>
+                <td><code>llm_as_judge</code> · <code>BOOLEAN</code></td>
+                <td><span class="tag tag-ok">离线 + 在线</span></td>
+                <td>超出权限/知识边界时应合理拒答，正常问题不得过度拒答（False Refusal）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ==================== 新增 3.6：每个 Agent 与 Langfuse 四大对象的对应关系 ==================== -->
+        <h3 id="ch3-6">3.6 每个 Agent 与 Langfuse 四大对象（Dataset · Rule · Evaluator · Experiment）的对应关系</h3>
+        <p>
+          在单 Langfuse Project 架构下，系统通过 <strong><code>astron_scope_key</code>（个人/团队隔离） + <code>astron_agent_id</code>（单 Agent 隔离）</strong> 将 Astron 的每个 Agent 精确映射到 Langfuse 的四大对象，既支持跨 Agent 复用共享资产（如安全红线集、通用基础评估器），又保证单 Agent 可独立定制且互不串扰：
+        </p>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 330" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <!-- 左侧：Astron 中的两个异构 Agent -->
+            <rect x="16" y="24" width="215" height="122" rx="10" fill="#eef4ff" stroke="#315ff4" stroke-width="1.6"/>
+            <text x="30" y="47" font-size="12.5" font-weight="700" fill="#2142a6">Agent A：售后工单 Agent</text>
+            <text x="30" y="65" font-size="10.5" fill="#475873">id: bot_101 · space:42</text>
+            <text x="30" y="83" font-size="10.5" fill="#475873">能力：RAG + MCP + RPA 写工具</text>
+            <text x="30" y="101" font-size="10.5" fill="#18243d">回放策略：mock（防写副作用）</text>
+            <text x="30" y="119" font-size="10.5" fill="#137a45">已发布 v14 · 当前草稿 Draft</text>
+
+            <rect x="16" y="182" width="215" height="122" rx="10" fill="#eefaf3" stroke="#137a45" stroke-width="1.6"/>
+            <text x="30" y="205" font-size="12.5" font-weight="700" fill="#137a45">Agent B：商品问答助手</text>
+            <text x="30" y="223" font-size="10.5" fill="#475873">id: bot_102 · space:42</text>
+            <text x="30" y="241" font-size="10.5" fill="#475873">能力：纯只读 RAG 知识库</text>
+            <text x="30" y="259" font-size="10.5" fill="#18243d">回放策略：live（纯查询）</text>
+            <text x="30" y="277" font-size="10.5" fill="#137a45">已发布 v9</text>
+
+            <!-- 中左：Datasets (专属 1:N + 共享 M:N) -->
+            <rect x="275" y="14" width="205" height="302" rx="10" fill="#fff" stroke="#cbd6ea"/>
+            <text x="377" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">Langfuse Datasets</text>
+            <rect x="287" y="46" width="181" height="58" rx="7" fill="#eef4ff" stroke="#c7d9ff"/>
+            <text x="377" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2142a6">bot_101 专属回归集</text>
+            <text x="377" y="80" text-anchor="middle" font-size="9.5" fill="#475873">eval__space_42__bot_101__reg</text>
+            <text x="377" y="94" text-anchor="middle" font-size="9.5" fill="#5b32c7">含工具 Mock JSON</text>
+
+            <rect x="287" y="122" width="181" height="62" rx="7" fill="#fff1f2" stroke="#fac5cb"/>
+            <text x="377" y="142" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c92a3a">空间共享安全红线集</text>
+            <text x="377" y="158" text-anchor="middle" font-size="9.5" fill="#475873">eval__space_42__shared__safe</text>
+            <text x="377" y="173" text-anchor="middle" font-size="9.5" fill="#c92a3a">M:N 多个 Agent 共同复用</text>
+
+            <rect x="287" y="202" width="181" height="58" rx="7" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="377" y="220" text-anchor="middle" font-size="10.5" font-weight="700" fill="#137a45">bot_102 专属 RAG 金标集</text>
+            <text x="377" y="236" text-anchor="middle" font-size="9.5" fill="#475873">eval__space_42__bot_102__rag</text>
+            <text x="377" y="250" text-anchor="middle" font-size="9.5" fill="#475873">含期望文档与标准答案</text>
+
+            <text x="377" y="294" text-anchor="middle" font-size="10" fill="#667790">关系：专属 1:N + 共享 M:N</text>
+
+            <!-- 中右：Evaluation Rules (1:N 强专属隔离) -->
+            <rect x="515" y="14" width="210" height="302" rx="10" fill="#fff" stroke="#cbd6ea"/>
+            <text x="620" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#18243d">Evaluation Rules (1:N)</text>
+            <rect x="527" y="48" width="186" height="92" rx="7" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="620" y="66" text-anchor="middle" font-size="10.5" font-weight="700" fill="#a85e00">bot_101 专属在线 Rules</text>
+            <text x="535" y="84" font-size="9.5" fill="#475873">• filter: agent="bot_101" &amp; prod</text>
+            <text x="535" y="99" font-size="9.5" fill="#475873">• Rule1: L0 红线/Schema (100%)</text>
+            <text x="535" y="114" font-size="9.5" fill="#475873">• Rule2: 售后忠实度 (15%)</text>
+            <text x="535" y="129" font-size="9.5" fill="#475873">• Rule3: 工具报错升级 (100%)</text>
+
+            <rect x="527" y="176" width="186" height="76" rx="7" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="620" y="194" text-anchor="middle" font-size="10.5" font-weight="700" fill="#a85e00">bot_102 专属在线 Rules</text>
+            <text x="535" y="212" font-size="9.5" fill="#475873">• filter: agent="bot_102" &amp; prod</text>
+            <text x="535" y="227" font-size="9.5" fill="#475873">• Rule1: RAG 检索精准度 (20%)</text>
+            <text x="535" y="242" font-size="9.5" fill="#475873">• Rule2: 通用忠实度 (20%)</text>
+
+            <text x="620" y="294" text-anchor="middle" font-size="10" fill="#667790">每个 Agent 规则独立、绝不串扰</text>
+
+            <!-- 右侧：Evaluators (共享 + Fork) & Experiments (按版本 1:N) -->
+            <rect x="758" y="14" width="208" height="162" rx="10" fill="#fff" stroke="#cbd6ea"/>
+            <text x="862" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#5b32c7">Evaluators (复用 + Fork)</text>
+            <rect x="770" y="46" width="184" height="36" rx="6" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="862" y="62" text-anchor="middle" font-size="10" font-weight="700" fill="#5b32c7">bot_101 Fork 忠实度 (专属)</text>
+            <text x="862" y="75" text-anchor="middle" font-size="9.2" fill="#475873">追加“超时严禁补发”Rubric</text>
+            <rect x="770" y="89" width="184" height="34" rx="6" fill="#f7f9fd" stroke="#dfe6f1"/>
+            <text x="862" y="104" text-anchor="middle" font-size="10" font-weight="700" fill="#18243d">通用模板 Evaluators (共享)</text>
+            <text x="862" y="117" text-anchor="middle" font-size="9.2" fill="#475873">Safety / Schema / 通用忠实度</text>
+            <rect x="770" y="130" width="184" height="34" rx="6" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="862" y="145" text-anchor="middle" font-size="10" font-weight="700" fill="#137a45">RAG Precision / Recall</text>
+            <text x="862" y="158" text-anchor="middle" font-size="9.2" fill="#475873">仅挂接检索类 Agent</text>
+
+            <rect x="758" y="188" width="208" height="128" rx="10" fill="#fff" stroke="#cbd6ea"/>
+            <text x="862" y="208" text-anchor="middle" font-size="12" font-weight="700" fill="#2142a6">Experiments (1:N 按版本)</text>
+            <rect x="770" y="219" width="184" height="36" rx="6" fill="#eef4ff" stroke="#c7d9ff"/>
+            <text x="862" y="235" text-anchor="middle" font-size="10" font-weight="700" fill="#2142a6">exp_bot101_v14 vs v13</text>
+            <text x="862" y="248" text-anchor="middle" font-size="9.2" fill="#475873">锁定 AgentVersion + Mock</text>
+            <rect x="770" y="262" width="184" height="36" rx="6" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="862" y="278" text-anchor="middle" font-size="10" font-weight="700" fill="#137a45">exp_bot102_v9 vs Draft</text>
+            <text x="862" y="291" text-anchor="middle" font-size="9.2" fill="#475873">锁定 RAG 知识库参数快照</text>
+
+            <!-- 连接线 -->
+            <line x1="231" y1="74" x2="285" y2="74" stroke="#315ff4" stroke-width="1.5" marker-end="url(#arrB)"/>
+            <line x1="231" y1="106" x2="285" y2="146" stroke="#c92a3a" stroke-width="1.3" stroke-dasharray="4 2" marker-end="url(#arr)"/>
+            <line x1="231" y1="230" x2="285" y2="230" stroke="#137a45" stroke-width="1.5" marker-end="url(#arr)"/>
+            <line x1="231" y1="205" x2="285" y2="164" stroke="#c92a3a" stroke-width="1.3" stroke-dasharray="4 2" marker-end="url(#arr)"/>
+
+            <line x1="480" y1="90" x2="525" y2="90" stroke="#a85e00" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="480" y1="215" x2="525" y2="215" stroke="#a85e00" stroke-width="1.4" marker-end="url(#arr)"/>
+
+            <line x1="725" y1="80" x2="768" y2="66" stroke="#5b32c7" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="725" y1="106" x2="768" y2="106" stroke="#475873" stroke-width="1.3" marker-end="url(#arr)"/>
+            <line x1="725" y1="212" x2="768" y2="148" stroke="#137a45" stroke-width="1.4" marker-end="url(#arr)"/>
+          </svg>
+          <div class="diagram-cap">图 3-4 单 Agent 与 Langfuse 四大核心对象（Dataset · Rule · Evaluator · Experiment）精确映射关系图</div>
+        </div>
+
+        <div class="callout">
+          <strong>统一设计原则（Dataset / Evaluator / Evaluation Rule 三者一致）：</strong>全部采用 <strong>「公共默认模板开箱即用 + 单 Agent 局部覆写与私有扩展」</strong> 模式。新 Agent 初始化时默认一键继承公共模板，无需从零编写；随着业务深入，既可基于模板微调，也可随时追加该 Agent 自己特有的专属数据集、专属评估器与专属触发规则，互不干扰。
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Langfuse 对象</th><th>与单个 Agent 的基数关系</th><th>公共模板默认机制（开箱即用）</th><th>单 Agent 特有定制与底层实现（Langfuse 4.103.0）</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Dataset</strong><br>（数据集）</td>
+                <td><strong>专属 1:N + 共享 M:N</strong></td>
+                <td>平台/空间提供公共共享集（如通用安全红线集 <code>eval__&lt;scope&gt;__shared__safe</code>）及 5 大模板的起始样例 Schema，初始化时默认可直接挂载或一键克隆</td>
+                <td>每个 Agent 可新建自己特有的业务回归集/金标集（<code>eval__&lt;scope&gt;__agent_{id}__*</code>），自定义 <code>inputSchema</code>、<code>expectedOutput</code> 与 <code>mock_tool_responses</code>，与公共集组合使用</td>
+              </tr>
+              <tr>
+                <td><strong>Evaluator</strong><br>（评估器）</td>
+                <td><strong>模板共享 M:N + 覆写/特有 1:N</strong></td>
+                <td>平台预置公共基础评估器库（相关性、防幻觉忠实度、RAG Recall/Precision、工具选择、Schema、安全红线等），默认直接引用公共 Langfuse <code>evaluatorId</code></td>
+                <td>① 未改动直接共享引用；② 微调 Rubric 或换 Judge 模型时触发 <strong>Copy-on-Write Fork</strong>，调 <code>POST /api/public/v2/evaluators</code> 生成该 Agent 专属 <code>evaluatorId</code>；③ 支持新增该 Agent 完全特有的业务评估器（如专属话术/赔付口径校验）</td>
+              </tr>
+              <tr>
+                <td><strong>Evaluation Rule</strong><br>（触发规则）</td>
+                <td><strong>模板实例化 + 特有 1:N</strong></td>
+                <td>平台按模板预置公共默认规则包（存入 <code>eval_template.default_rules_json</code>，如：L0 红线 100%、异常/点踩 100%、正常流量 15% 抽检），初始化时自动实例化生效</td>
+                <td>为防止跨 Agent 串扰，后端将公共规则模板自动注入 <code>astron_scope_key + astron_agent_id + env="production"</code> 后写入 <code>POST /api/public/v2/evaluation-rules</code>；同时支持单 Agent 修改采样率、配置 <code>variableMappingOverride</code>，或额外新增特有业务规则（如特定标签/高金额对话 100% 深评）</td>
+              </tr>
+              <tr>
+                <td><strong>Experiment</strong><br>（离线实验）</td>
+                <td><strong>严格 1:N（按版本快照）</strong></td>
+                <td>每次发起实验自动沿用当前 Agent 档案已绑定的 Dataset、Evaluators 与工具 Mock 策略，一键开跑</td>
+                <td>每次实验通过 OTLP 上报唯一 <code>langfuse.experiment.id</code>，锁定 <code>astron_agent_id</code> 与 <code>target_version_id</code>（或 <code>Draft</code>），支持同 Agent 跨版本 A/B 对比，跨 Agent 完全隔离</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 4 章 ==================== -->
+      <section id="ch4" class="chapter">
+        <h2><span class="ch-num">4</span>构建态/发布态生命周期对齐与新 Agent 初始化设计</h2>
+
+        <h3>4.1 构建态 vs 发布态的精准对应关系</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Astron 生命周期状态</th><th>底层表/字段</th><th>离线测评支持</th><th>在线测评支持</th></tr></thead>
+            <tbody>
+              <tr><td><strong>构建草稿（Draft）</strong></td><td><code>chat_bot_base</code> + <code>console_agent_state.config</code> / <code>workflow.data</code></td><td><span class="tag tag-ok">支持</span> 随时用当前草稿跑回归，发版前发现缺陷</td><td><span class="tag tag-gray">仅调试观测</span> 无 <code>production</code> 流量；可查 <code>debug</code> Trace 并转成用例</td></tr>
+              <tr><td><strong>版本快照（Version）</strong></td><td><code>console_agent_version</code> / <code>WorkflowVersion</code></td><td><span class="tag tag-ok">强支持</span> 锁定不可变快照，支撑严格 A/B 对比</td><td>历史版本可按 <code>version_id</code> 筛选对比线上表现</td></tr>
+              <tr><td><strong>已发布态（Published）</strong></td><td><code>console_publication(active=True)</code>（市场/API/微信/内部）</td><td><span class="tag tag-ok">支持</span> 常作为 A/B 对比的基线版本（Baseline）</td><td><span class="tag tag-ok">默认开启</span> <code>Evaluation Rules</code> 自动评估 <code>env="production"</code> 流量</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>4.2 新建 Agent 零门槛接入与 3 步模板初始化流程</h3>
+        <p>用户在「构建」中创建任意 Agent / Workflow 后，<strong>自动同步出现在「测评中心 → Agent 测评」目录</strong>（无需手动录入），初始状态为 <code>未初始化测评</code>。点击 <strong>「初始化测评」</strong> 进入 3 步向导：</p>
+        <div class="grid-3">
+          <div class="mini-card">
+            <h4>Step 1：能力识别 &amp; 选基础模板</h4>
+            <p>后端解析 <code>definition(agent)</code>：检测 <code>repoIds</code> 自动推荐 RAG 模板；检测 <code>tools/mcpServerIds/RPA</code> 自动推荐工具行动模板；支持多模板叠加或空白自定义。</p>
+          </div>
+          <div class="mini-card">
+            <h4>Step 2：模板评估器继承与覆写</h4>
+            <p>预览模板默认评估器并选定 Astron Judge 模型。后续在单 Agent 档案中支持 <strong>Copy-on-Write 局部覆写</strong>（改 Prompt/阈值/模型），不污染平台模板，可随时恢复默认。</p>
+          </div>
+          <div class="mini-card">
+            <h4>Step 3：数据集 3 种初始化方式</h4>
+            <p>① 基于模板克隆含 Schema 与引导样例的起始数据集；② 绑定空间共享集 + 建专属空集；③ 仅建空白集（支持 CSV 导入或从调试 Trace 一键沉淀）。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 第 5 章 ==================== -->
+      <section id="ch5" class="chapter">
+        <h2><span class="ch-num">5</span>在线/离线维度边界与工具 Mock 安全回放详细设计</h2>
+
+        <h3>5.1 在线（无参考）vs 离线（有参考）评估边界与 UI 防呆</h3>
+        <ul>
+          <li><strong>离线测评（Reference-based）</strong>：拥有 Dataset 提供的 <code>{{expected_output}}</code> 与 <code>{{expected_tools}}</code>，可评估答案正确性（Correctness）、工具调用完全匹配度、与历史版本的 Pairwise 胜率。</li>
+          <li><strong>在线测评（Reference-free）</strong>：无预设标准答案，依靠 Trace 自带的过程证据评估：① 基于 <code>{{context}}</code> 和 <code>{{tool_calls}}</code> 的防幻觉忠实度（Faithfulness）；② 意图相关性与指令遵循；③ 确定性 Code/Rule（工具报错、Schema、敏感词/越权红线、延迟/Token）；④ 用户点踩与重答信号。</li>
+          <li><strong>系统级防呆校验</strong>：后端解析 Evaluator Prompt 模板中的 Jinja/Mustache 变量——凡包含 <code>{{expected_output}}</code> 或 <code>{{expected_tools}}</code> 的评估器自动打标 <code>requires_reference = true</code>，前端禁止将其绑定到在线 <code>Evaluation Rules</code>。</li>
+        </ul>
+
+        <h3>5.2 在线测评四层成本控制漏斗</h3>
+        <ol>
+          <li><strong>L0 确定性规则/代码（100% 生产流量，0 Token 成本）</strong>：工具执行异常、入参 Schema、安全正则红线、超时与空回复。</li>
+          <li><strong>L1 异常信号升级（异常流量 100% 进 L2/审查队列）</strong>：命中 L0 告警、用户点踩、点击重新生成（<code>regenerate_id</code> 非空）。</li>
+          <li><strong>L2 无参考 LLM-as-a-Judge 抽样（正常流量 5%~15%）</strong>：按 Agent 独立配置采样率，并设置空间级日 Token 预算上限与熔断开关。</li>
+          <li><strong>L3 人工复核与抽检（Top 低分 + 每周 1%~2% 高分盲抽）</strong>：兼顾捕获坏样本与检测 Judge 漏报（False Negative）。</li>
+        </ol>
+
+        <h3 id="ch5-3">5.3 写操作工具 / MCP / RPA / Workflow 离线回放安全机制（Phase 1 内置）</h3>
+        <div class="callout warn">
+          <strong>高危风险防控：</strong>离线批量回放含数据库写操作、外部 HTTP/MCP、RPA 的 Agent 时，直接真实执行会污染业务数据、触发真实通知/下单且导致实验不可复现。必须在执行引擎中间件层实现可控拦截。
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>模式枚举</th><th>拦截行为</th><th>Langfuse Observation 标记</th><th>适用场景</th></tr></thead>
+            <tbody>
+              <tr><td><code>live</code></td><td>全部工具真实执行（若检测到写工具/RPA，发起实验前强提醒确认）</td><td><code>astron.agent.tool.mocked = false</code></td><td>纯只读/RAG 查询，或专用测试沙箱联调</td></tr>
+              <tr><td><code>readonly_guard</code></td><td>仅放行只读白名单工具（如 <code>knowledge_search</code>）；其余写工具/MCP/RPA 拦截并返回标准占位 JSON</td><td><code>astron.agent.tool.mocked = true</code><br><code>astron.agent.tool.guard = "readonly_blocked"</code></td><td>混合型 Agent 快速安全回归</td></tr>
+              <tr><td><code>mock</code>（推荐）</td><td>全部外部工具按 Dataset Item 的 <code>metadata.mock_tool_responses[tool_name]</code>（或默认 Mock）返回预设 JSON；支持构造超时/报错响应测容错</td><td><code>astron.agent.tool.mocked = true</code><br>完整保留模型真实发出的 <code>tool_name</code> 与 <code>args</code></td><td><strong>日常回归首选</strong>：零副作用、毫秒级、100% 可复现</td></tr>
+              <tr><td><code>record_replay</code></td><td>Phase 2 扩展：线上 Trace 转正入库时自动录制各工具真实返回值，离线按录制快照回放</td><td><code>astron.agent.tool.mocked = true</code><br><code>source_trace_id</code></td><td>复杂多步线上 Badcase 精准复现</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>核心代码设计：<code>core/agent/engine/deepagents_runner.py</code> 中间件拦截逻辑</h4>
+        <pre><code># 请求 meta_data.eval_tool_policy 协议结构
+{
+  "mode": "mock",                         # "live" | "readonly_guard" | "mock"
+  "readonly_allowlist": ["knowledge_search", "query_order"],
+  "mock_responses": {
+    "query_logistics": {"error": "timeout", "ms": 5000},
+    "create_ticket": {"status": "ok", "ticket_id": "MOCK-TK-88"}
+  },
+  "default_mock_response": {"status": "mocked_ok", "note": "offline eval intercepted"}
+}
+
+# PlatformMiddleware.awrap_tool_call() 增量拦截（仅当 mode != "live" 时生效，生产流量零开销）
+async def awrap_tool_call(self, request: Any, handler: Any) -> Any:
+    policy = self.runner.eval_tool_policy  # 默认 None（生产/调试跳过）
+    if policy and policy.mode != "live":
+        call = request.tool_call  # {"id": ..., "name": ..., "args": ...}
+        tool_name = call["name"]
+        should_intercept = (
+            policy.mode == "mock"
+            or (policy.mode == "readonly_guard" and tool_name not in policy.readonly_allowlist)
+        )
+        if should_intercept:
+            mock_body = policy.mock_responses.get(tool_name, policy.default_mock_response)
+            with self.span.start(
+                f"tool.{tool_name}",
+                attributes=langfuse_observation_attributes(
+                    "tool",
+                    input_value=call["args"],
+                    output_value=mock_body,
+                    metadata={"astron.agent.tool.mocked": True, "policy": policy.mode},
+                ),
+            ):
+                return ToolMessage(
+                    content=json.dumps(mock_body, ensure_ascii=False),
+                    tool_call_id=call["id"],
+                    name=tool_name,
+                )
+    return await handler(request)</code></pre>
+      </section>
+
+      <!-- ==================== 第 6 章 ==================== -->
+      <section id="ch6" class="chapter">
+        <h2><span class="ch-num">6</span>LLM-as-a-Judge 误差消除与轻量校准详细设计</h2>
+
+        <h3>6.1 六大系统性误差消除措施</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>误差来源</th><th>工程消除策略</th></tr></thead>
+            <tbody>
+              <tr><td><strong>标度漂移 / 波动大</strong></td><td>默认禁用 1~10 宽连续分制；优先采用 <strong>BOOLEAN (Pass/Fail)</strong> 或 <strong>3 档锚点 Rubric</strong> + <code>temperature = 0</code></td></tr>
+              <tr><td><strong>未看证据草率打分</strong></td><td>强制 <strong>CoT + Structured Output</strong>：JSON Schema 强制先输出 <code>evidence</code> 与 <code>reasoning</code>，最后输出 <code>score</code></td></tr>
+              <tr><td><strong>自我偏好（自评自夸）</strong></td><td>UI 选 Judge 模型时自动检测：若 Judge 与被测 Agent 为同一模型则提示切换异构/更强模型</td></tr>
+              <tr><td><strong>位置偏差（A/B 对比）</strong></td><td>Pairwise 对比强制双向交换：正序 <code>(A, B)</code> 与逆序 <code>(B, A)</code> 各评一次；结论一致才判胜负，不一致判 <code>Tie</code> 或转人工</td></tr>
+              <tr><td><strong>长链路上下文迷失</strong></td><td>按 Observation 分治：检索评 <code>retriever</code>，工具评 <code>tool</code>，忠实度评 <code>context + tool_calls + final_output</code></td></tr>
+              <tr><td><strong>评估器变更曲线失真</strong></td><td>每次保存生成 Langfuse Evaluator 新版本，Score 强制携带 <code>evaluator_version</code> 与 <code>judge_model</code>，前端趋势图标记变更点</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>6.2 20~30 条小样本 3 步轻量校准算法</h3>
+        <p>为避免未经验证的 Judge 产生大量误报或漏报，每个 LLM Evaluator 可绑定一个 <code>tier = "calibration"</code> 数据集（20~30 条带人工终审金标 <code>human_pass ∈ {0, 1}</code> 的正负样本）。执行 <code>POST /evaluations/evaluators/{id}/calibrate</code> 时：</p>
+        <ol>
+          <li>并发调用当前 Judge（Prompt + Astron 模型）对校准集逐条评分得到 <code>judge_pass ∈ {0, 1}</code>；</li>
+          <li>统计混淆矩阵 <code>TP / FP / TN / FN</code>，计算 <code>Precision</code>、<code>Recall</code>、<code>F1</code> 与 <strong>Cohen's Kappa</strong>：
+            <pre><code>p_o = (TP + TN) / N
+p_e = ((TP + FP)*(TP + FN) + (FN + TN)*(FP + TN)) / (N * N)
+kappa = (p_o - p_e) / (1 - p_e) if p_e &lt; 1 else 1.0</code></pre>
+          </li>
+          <li><strong>准入状态判定</strong>：<code>κ ≥ 0.75</code> 标记为 <span class="tag tag-ok">calibrated（可作发布门禁）</span>；<code>0.55 ≤ κ &lt; 0.75</code> 标记 <span class="tag tag-warn">warning（建议调优 Rubric）</span>；<code>κ &lt; 0.55</code> 标记 <span class="tag tag-err">uncalibrated</span>，同时返回所有 <code>FP / FN</code> 分歧样本及 Judge 推理理由供研发快速微调 Prompt。</li>
+        </ol>
+
+        <h3>6.3 校准不达标（κ &lt; 0.75）5 步排障处理手册</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>排查顺序</th><th>典型现象</th><th>根因定位</th><th>标准处理动作</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Step 1</strong></td><td>Judge 理由提示“看不到上下文/工具返回”或同类样本金标矛盾</td><td><code>Variable Mapping</code> 漏传或校准集标注口径不统一</td><td>先补齐 <code>context / tool_calls</code> 映射并统一 30 条校准集人工金标</td></tr>
+              <tr><td><strong>Step 2</strong></td><td>同一评估器管太多维度、Prompt 含模糊形容词</td><td>Evaluator Prompt 设计粗糙</td><td>拆为单一原子维度（格式/Schema/正则改用 Code），写死二元 Pass/Fail 红线并插入 2~3 条分歧 Few-shot</td></tr>
+              <tr><td><strong>Step 3</strong></td><td>混淆矩阵 FP（误报）高或 FN（漏报）高</td><td>判定边界过严或过松</td><td>FP 高则补充 Pass 豁免条款（如合理归纳、超时诚实转人工）；FN 高则加严红线或调高阈值</td></tr>
+              <tr><td><strong>Step 4</strong></td><td>证据完整、Prompt 清晰，但推理自相矛盾或看不懂复杂工具 JSON</td><td>裁判模型能力天花板或同模型自评偏好</td><td>从 Astron 模型管理切换更强或异构旗舰裁判模型（如 DeepSeek-V3 / Qwen2.5-72B / GPT-4o）</td></tr>
+              <tr><td><strong>Step 5</strong></td><td>换最强模型仍 &lt; 0.75（如文案网感/风格审美）</td><td>维度本身高度主观</td><td>改用 Pairwise A/B 成对对比（双向 Swap），或 Multi-Judge 分歧转人工，或降级为非门禁参考指标</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 7 章 ==================== -->
+      <section id="ch7" class="chapter">
+        <h2><span class="ch-num">7</span>跨服务改造、数据库设计与 Langfuse API 映射</h2>
+
+        <h3>7.1 标准化 Langfuse Trace Metadata 契约</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>属性键名</th><th>位置</th><th>值规范 / 示例</th><th>用途</th></tr></thead>
+            <tbody>
+              <tr><td><code>langfuse.environment</code></td><td>Trace 属性（Baggage）</td><td><code>production</code> | <code>debug</code> | <code>evaluation</code></td><td>严格区分线上、调试与离线实验，杜绝递归评估</td></tr>
+              <tr><td><code>langfuse.version</code></td><td>Trace 属性（Baggage）</td><td><code>v14</code> 或 <code>draft</code></td><td>按 Agent/Workflow 版本聚合在线与离线指标</td></tr>
+              <tr><td><code>langfuse.trace.metadata.astron_scope_key</code></td><td>Trace Metadata</td><td><code>personal:shy</code> 或 <code>space:42</code></td><td>单 Langfuse Project 内的强隔离过滤主键</td></tr>
+              <tr><td><code>langfuse.trace.metadata.astron_agent_id</code></td><td>Trace Metadata</td><td><code>bot_101</code> 或 <code>wf_203</code></td><td>按单个 Agent 精准过滤 Trace 与绑定 Rules</td></tr>
+              <tr><td><code>langfuse.trace.metadata.astron_target_type</code></td><td>Trace Metadata</td><td><code>agent</code> | <code>workflow</code></td><td>区分独立 Agent 与 Spark Flow 工作流</td></tr>
+              <tr><td><code>langfuse.trace.metadata.astron_run_id</code></td><td>Trace Metadata</td><td><code>AgentRun.id</code></td><td>实现 Astron 对话记录与 Langfuse Trace 双向穿透</td></tr>
+              <tr><td><code>langfuse.experiment.id / name / dataset.id</code></td><td>Experiment Baggage（仅离线实验）</td><td><code>exp_42</code> / <code>v14回归</code> / <code>ds_lf_id</code></td><td>Langfuse v4 原生 OTLP 实验分组键，自动合成 Experiment</td></tr>
+              <tr><td><code>langfuse.experiment.item.id / expected_output / root_observation_id</code></td><td>Root Span 属性（仅离线实验）</td><td><code>item_id</code> / 期望输出 / 根 Span 16位 hex ID</td><td>Langfuse v4 强制契约：将单条 Trace 精确绑定到对应 Dataset Item</td>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch7-3">7.2 MySQL 核心数据模型 ER 图与表结构设计</h3>
+        <p>所有新增业务表均位于 <code>astron_console.evaluations</code>，统一包含 <code>uid</code> 与 <code>space_id (null=True)</code> 以原生复用 <code>scope_queryset</code>。</p>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 270" width="100%" style="max-width:980px;display:block;margin:0 auto;">
+            <rect x="20" y="20" width="195" height="90" rx="8" fill="#fff" stroke="#315ff4" stroke-width="1.5"/>
+            <rect x="20" y="20" width="195" height="24" rx="8" fill="#eef4ff"/>
+            <text x="117" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2142a6">eval_template</text>
+            <text x="30" y="58" font-size="10.5" fill="#475873">id, uid, space_id (NULL=L1)</text>
+            <text x="30" y="74" font-size="10.5" fill="#475873">code, category, name</text>
+            <text x="30" y="90" font-size="10.5" fill="#475873">default_evaluators_json</text>
+
+            <rect x="270" y="20" width="215" height="106" rx="8" fill="#fff" stroke="#315ff4" stroke-width="1.8"/>
+            <rect x="270" y="20" width="215" height="24" rx="8" fill="#315ff4"/>
+            <text x="377" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">eval_agent_profile</text>
+            <text x="280" y="58" font-size="10.5" fill="#18243d">id, uid, space_id, scope_key</text>
+            <text x="280" y="74" font-size="10.5" fill="#18243d">target_type (agent/workflow)</text>
+            <text x="280" y="90" font-size="10.5" fill="#18243d">target_id, template_id</text>
+            <text x="280" y="106" font-size="10.5" fill="#18243d">replay_mode, gate_config_json</text>
+
+            <rect x="545" y="20" width="200" height="106" rx="8" fill="#fff" stroke="#5b32c7" stroke-width="1.5"/>
+            <rect x="545" y="20" width="200" height="24" rx="8" fill="#f4f0ff"/>
+            <text x="645" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b32c7">eval_evaluator</text>
+            <text x="555" y="58" font-size="10.5" fill="#475873">id, uid, space_id, profile_id</text>
+            <text x="555" y="74" font-size="10.5" fill="#475873">kind, score_type, version</text>
+            <text x="555" y="90" font-size="10.5" fill="#475873">judge_model_id, lf_eval_id</text>
+            <text x="555" y="106" font-size="10.5" fill="#475873">requires_ref, kappa_score</text>
+
+            <rect x="785" y="20" width="175" height="90" rx="8" fill="#fff" stroke="#a85e00" stroke-width="1.5"/>
+            <rect x="785" y="20" width="175" height="24" rx="8" fill="#fff8eb"/>
+            <text x="872" y="36" text-anchor="middle" font-size="11.5" font-weight="700" fill="#a85e00">eval_rule</text>
+            <text x="795" y="58" font-size="10.5" fill="#475873">id, profile_id, eval_id</text>
+            <text x="795" y="74" font-size="10.5" fill="#475873">lf_rule_id, sample_rate</text>
+            <text x="795" y="90" font-size="10.5" fill="#475873">filter_json, mapping_json</text>
+
+            <rect x="20" y="160" width="215" height="95" rx="8" fill="#fff" stroke="#137a45" stroke-width="1.5"/>
+            <rect x="20" y="160" width="215" height="24" rx="8" fill="#eefaf3"/>
+            <text x="127" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#137a45">eval_dataset</text>
+            <text x="30" y="198" font-size="10.5" fill="#475873">id, uid, space_id, profile_id</text>
+            <text x="30" y="214" font-size="10.5" fill="#475873">lf_dataset_name (唯一)</text>
+            <text x="30" y="230" font-size="10.5" fill="#475873">tier (golden/reg/edge/calib)</text>
+            <text x="30" y="246" font-size="10.5" fill="#475873">item_count, schema_json</text>
+
+            <rect x="285" y="160" width="230" height="95" rx="8" fill="#fff" stroke="#315ff4" stroke-width="1.5"/>
+            <rect x="285" y="160" width="230" height="24" rx="8" fill="#eef4ff"/>
+            <text x="400" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2142a6">eval_experiment &amp; item</text>
+            <text x="295" y="198" font-size="10.5" fill="#475873">id, profile_id, dataset_id</text>
+            <text x="295" y="214" font-size="10.5" fill="#475873">target_version_id (NULL=Draft)</text>
+            <text x="295" y="230" font-size="10.5" fill="#475873">tool_mode, lf_run_name, status</text>
+            <text x="295" y="246" font-size="10.5" fill="#475873">summary_json, gate_passed</text>
+
+            <rect x="570" y="160" width="235" height="95" rx="8" fill="#fff" stroke="#c92a3a" stroke-width="1.5"/>
+            <rect x="570" y="160" width="235" height="24" rx="8" fill="#fff1f2"/>
+            <text x="687" y="176" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c92a3a">eval_review_item</text>
+            <text x="580" y="198" font-size="10.5" fill="#475873">id, profile_id, lf_trace_id</text>
+            <text x="580" y="214" font-size="10.5" fill="#475873">lf_queue_item_id, source</text>
+            <text x="580" y="230" font-size="10.5" fill="#475873">verdict, root_cause, reviewer</text>
+            <text x="580" y="246" font-size="10.5" fill="#475873">promoted_dataset_id, status</text>
+
+            <!-- 关系连线 -->
+            <line x1="215" y1="65" x2="268" y2="65" stroke="#475873" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="485" y1="65" x2="543" y2="65" stroke="#475873" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="745" y1="65" x2="783" y2="65" stroke="#475873" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="330" y1="126" x2="180" y2="158" stroke="#475873" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="395" y1="126" x2="395" y2="158" stroke="#475873" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="450" y1="126" x2="620" y2="158" stroke="#475873" stroke-width="1.4" marker-end="url(#arr)"/>
+            <line x1="235" y1="208" x2="283" y2="208" stroke="#137a45" stroke-width="1.4" marker-end="url(#arr)"/>
+          </svg>
+          <div class="diagram-cap">图 7-1 astron_console.evaluations 核心表 ER 关系图</div>
+        </div>
+
+        <p>此外，现有表 <code>console_agent_run</code>（[conversation_models.py]）做增量兼容迁移：新增字段 <code>langfuse_trace_id VARCHAR(64) DEFAULT '' INDEX</code>。</p>
+
+        <h3>7.3 Langfuse v4.103.0 Public API 适配器映射表（经实测 OpenAPI 100% 校验）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>业务操作</th><th>实测验证的 Langfuse 4.103.0 Endpoint</th><th>方法与关键说明</th></tr></thead>
+            <tbody>
+              <tr><td>数据集创建与查询</td><td><code>/api/public/v2/datasets</code><br><code>/api/public/v2/datasets/{datasetName}</code></td><td><code>GET, POST</code>；<code>name</code> 强制带 <code>scope_key</code> 前缀隔离</td></tr>
+              <tr><td>用例增改、查询与删除</td><td><code>/api/public/dataset-items</code><br><code>/api/public/dataset-items/{id}</code></td><td><code>POST, GET</code> / <code>GET, DELETE</code>；<code>POST</code> 支持传 <code>id</code> 幂等更新、传 <code>sourceTraceId</code> 溯源</td></tr>
+              <tr><td>离线实验创建与查询</td><td>创建：<code>POST /api/public/otel/v1/traces</code>（携带 <code>langfuse.experiment.*</code>）<br>查询：<code>/api/public/experiments</code> &amp; <code>/api/public/experiment-items</code></td><td><code>GET</code>（cursor 分页，传 <code>fields=core,dataset,scores</code> 一次拿全指标）</td></tr>
+              <tr><td>自动 / 人工评分读写</td><td>写入：<code>POST /api/public/scores</code> · 删除：<code>DELETE /api/public/scores/{scoreId}</code><br>查询：<code>GET /api/public/v3/scores</code> · Schema：<code>/api/public/score-configs</code></td><td>人工覆写传 <code>source="ANNOTATION"</code>；Schema 管理支持 <code>POST/GET/PATCH</code></td></tr>
+              <tr><td>在线评估器与规则同步</td><td><code>/api/public/v2/evaluators</code> &amp; <code>/{id}</code> &amp; <code>/{id}/versions</code><br><code>/api/public/v2/evaluation-rules</code> &amp; <code>/{id}</code></td><td>全套 <code>POST/GET/PATCH/DELETE</code>；Rule 强注 <code>astron_scope_key + astron_agent_id + env=production</code></td></tr>
+              <tr><td>同步 Astron 模型凭证</td><td><code>/api/public/llm-connections</code> &amp; <code>/{id}</code></td><td><code>GET, PUT, DELETE</code>；把 Astron 模型配置同步给 Langfuse 供在线 <code>langfuse-worker</code> 使用</td></tr>
+              <tr><td>Trace 与 Observation 树查询</td><td><code>GET /api/public/v2/observations</code><br>聚合看板：<code>GET /api/public/v2/metrics</code></td><td><strong>实测关键点：</strong>v4.103.0 <code>/traces</code> 仅有 <code>DELETE</code>，查询列表与详情统一走 <code>v2/observations</code>（按 <code>traceId</code> 组装树）</td></tr>
+              <tr><td>人工审查队列同步</td><td><code>/api/public/annotation-queues</code> &amp; <code>/{queueId}/items</code> &amp; <code>/assignments</code></td><td><code>GET/POST/PATCH/DELETE</code> 全支持，与 Astron 审查队列双向同步</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 8 章 ==================== -->
+      <section id="ch8" class="chapter">
+        <h2><span class="ch-num">8</span>后端模块结构与 REST / SSE 接口详细设计</h2>
+
+        <h3>8.1 新增 Django App 目录结构</h3>
+        <pre><code>console/backend/astron_console/evaluations/
+├── models.py               # 7 张核心表（全量支持 uid + space_id 双模式 scope_queryset）
+├── langfuse_client.py      # httpx 异步客户端（100% 对齐 Langfuse 4.103.0 OpenAPI 实测路径）
+├── builtin_templates.py    # L1 五大基础模板定义 + 基于 Agent definition 的自动推荐算法
+├── evaluators_engine.py    # Code/Rule 执行器 + Astron Model Judge 调用 + Pairwise Swap + Kappa 校准
+├── replay_runner.py        # 离线批量并发回放引擎（透传 OTLP experiment 属性 + Redis SSE 进度）
+├── management/commands/
+│   └── run_evaluation_worker.py  # 复用 Astron serve_console.py 托管模式（无需引入 Celery）
+├── views.py                # REST API + SSE 视图（严格鉴权、防越权过滤）
+├── urls.py                 # 挂载至 astron_console/urls.py -> /evaluations/*
+└── tests/                  # 覆盖双作用域隔离、工具 Mock、Judge 解析、Kappa 校准、Langfuse Mock</code></pre>
+
+        <h3>8.2 核心 REST / SSE 接口契约示例</h3>
+        <div class="code-tabs">
+          <button class="code-tab active" onclick="switchCodeTab(this,'api-init')">初始化 Agent 测评</button>
+          <button class="code-tab" onclick="switchCodeTab(this,'api-exp')">发起离线实验 &amp; SSE</button>
+          <button class="code-tab" onclick="switchCodeTab(this,'api-rule')">配置在线 Rule</button>
+          <button class="code-tab" onclick="switchCodeTab(this,'api-review')">人工打分与沉淀闭环</button>
+        </div>
+        <div id="api-init" class="code-pane active">
+<pre><code>POST /evaluations/profiles/initialize
+Headers: Cookie: astron_session=...; space-id: 42 (个人模式可空)
+Request:
+{
+  "targetType": "agent",
+  "targetId": "101",
+  "templateIds": ["tpl_rag", "tpl_tool", "tpl_safe"],
+  "datasetMode": "template_starter",       // template_starter | shared_plus_empty | empty_only
+  "defaultJudgeModelId": 12                // 引用 astron_console.resources.Model.id
+}
+Response 200:
+{
+  "profileId": 8,
+  "scopeKey": "space:42",
+  "replayMode": "mock",
+  "createdDataset": { "id": 15, "lfName": "eval__space_42__agent_101__starter", "itemCount": 2 },
+  "boundEvaluators": [ { "id": 101, "name": "Faithfulness", "requiresReference": false } ]
+}</code></pre>
+        </div>
+        <div id="api-exp" class="code-pane">
+<pre><code>POST /evaluations/experiments
+Request:
+{
+  "profileId": 8,
+  "name": "v14 工具超时容错回归",
+  "targetVersionId": null,                 // null = 当前构建草稿 Draft；整数 = AgentVersion.id
+  "datasetId": 15,
+  "evaluatorIds": [101, 102, 103, 104],
+  "toolReplayMode": "mock",                // live | readonly_guard | mock
+  "baselineExperimentId": 41               // 可选：自动计算与基线版本的 A/B Diff &amp; Swap 胜率
+}
+Response 202: { "experimentId": 42, "status": "running", "streamUrl": "/evaluations/experiments/42/stream" }
+
+GET /evaluations/experiments/42/stream  (text/event-stream)
+event: progress
+data: {"completed": 12, "total": 25, "passCount": 11, "currentItem": "ITEM-042"}</code></pre>
+        </div>
+        <div id="api-rule" class="code-pane">
+<pre><code>POST /evaluations/rules
+Request:
+{
+  "profileId": 8,
+  "name": "生产流量忠实度抽检",
+  "evaluatorId": 101,                      // 后端强制校验 requiresReference == false
+  "sampleRate": 15,                        // 1~100
+  "extraFilter": "all",                    // all | tool_error | user_feedback_down
+  "variableMapping": {
+    "input": "trace.input",
+    "output": "trace.output",
+    "context": "observation(type=retriever).output",
+    "tool_calls": "observation(type=tool)"
+  }
+}
+// 后端自动注入 filter: env="production" AND astron_scope_key="space:42" AND astron_agent_id="101"
+// 并同步调用 Langfuse POST /api/public/v2/evaluation-rules</code></pre>
+        </div>
+        <div id="api-review" class="code-pane">
+<pre><code>POST /evaluations/review-queue/{itemId}/resolve
+Request:
+{
+  "verdict": "confirmed_badcase",          // confirmed_badcase | eval_fp | dataset_fixed | ignored
+  "rootCause": "tool_mcp_rpa",
+  "humanScore": { "name": "human_overall_pass", "value": 0, "comment": "工具超时后虚构补发" },
+  "promoteToDatasetId": 15,                // 可选：一键沉淀进数据集（带 sourceTraceId）
+  "expectedOutput": "工具超时时应如实告知并建人工工单",
+  "addToCalibrationSet": false
+}
+// 后端原子化调用：1) Langfuse POST /api/public/scores (source=ANNOTATION)
+//                 2) Langfuse POST /api/public/dataset-items (带 sourceTraceId)
+//                 3) Langfuse PATCH /api/public/annotation-queues/{qid}/items/{iid}</code></pre>
+        </div>
+      </section>
+
+      <!-- ==================== 第 9 章 ==================== -->
+      <section id="ch9" class="chapter">
+        <h2><span class="ch-num">9</span>前端页面架构与核心交互规范</h2>
+        <p>前端严格复用 Astron 现有样式体系（<code>console.scss</code> + <code>publishing/index.module.scss</code> + <code>resource-navigation</code>），完整高保真交互蓝图见 <a href="./prototypes/astron-eval-center.html" target="_blank"><code>docs/zh/prototypes/astron-eval-center.html</code></a>。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>路由</th><th>页面组件</th><th>核心职责与交互要点</th></tr></thead>
+            <tbody>
+              <tr><td><code>/evaluation/agents</code></td><td>Agent 测评目录页</td><td>自动列出构建态全部 Agent/Workflow，标明「草稿未发布 / 已发布」、离线通过率、在线均分；未初始化应用一键打开 3 步模板初始化向导</td></tr>
+              <tr><td><code>/evaluation/agents/:id</code></td><td>单 Agent 测评工作台</td><td>单一白色主容器内嵌 5 个标准 Tab：<strong>测评概览（离线+在线结果+Langfuse 装配卡）</strong> / <strong>离线测评（Runs+A/B Diff）</strong> / <strong>在线测评（Rules+Traces+历史补跑）</strong> / <strong>数据集（专属+共享+Mock）</strong> / <strong>评估器与配置（模板继承+局部覆写+回放+门禁）</strong></td></tr>
+              <tr><td><code>/evaluation/datasets</code></td><td>全局数据集库</td><td>查看与管理空间全部 Langfuse Datasets（专属与共享分层）</td></tr>
+              <tr><td><code>/evaluation/evaluators</code></td><td>评估器与基础模板</td><td>L1 五大基础模板库、自定义评估器、Astron Judge 模型选择与 30 条校准集 κ 验证</td></tr>
+              <tr><td><code>/evaluation/review</code></td><td>人工审查队列</td><td>汇聚低分/报错/点踩/分歧样本，个人自审 / 团队协同分配</td></tr>
+              <tr><td>全局复用组件</td><td>单条诊断与闭环抽屉</td><td>左栏展示 Input/Expected/Actual 对比（支持就地修 Expected 并单条重跑）、Observation 执行树、自动 Scores（支持微调评估器 Dry-Run）；右栏完成人工打分与一键沉淀入数据集</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 10 章 ==================== -->
+      <section id="ch10" class="chapter">
+        <h2><span class="ch-num">10</span>非功能设计、安全防护与部署配置</h2>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>性能、并发与成本熔断</h4>
+            <p>• 离线批量实验通过 Redis 信号量限制每空间并发 3~5 条，直接从 SSE 流实时取 <code>output/tool_calls</code> 在内存完成评估打分（规避 ClickHouse 2~5s 落盘延迟）；<br>• 在线测评强制使用 L0(100%) + 异常(100%) + L2(5%~15%) 漏斗，并配置空间每日评估 Token 上限与熔断保护。</p>
+          </div>
+          <div class="mini-card">
+            <h4>隐私脱敏、异构模型与 Langfuse 权限边界</h4>
+            <p>• 确定性 Code/Rule 由 Astron Worker 本地执行并回写 Scores（不依赖未开启的 <code>LANGFUSE_CODE_EVAL_DISPATCHER</code>）；在线标准模型同步 <code>llm-connections</code>，非标/无认证内网模型由 Worker 定时轮询 <code>v2/observations</code> 兜底代跑；<br>• 线上 Trace 入库前做 PII 脱敏；Langfuse 原生 UI 仅对平台管理员开放，普通个人/团队成员全闭环留在 Astron 内完成。</p>
+          </div>
+        </div>
+        <h3>10.1 关键环境变量与容器网络配置核对清单（对齐实际部署环境）</h3>
+        <pre><code># core/agent、core/workflow 与 console/backend 共用（对应 /home/shy/deploy/langfuse）
+# 注意：langfuse-web 宿主机映射端口为 3300:3000，并已加入 Docker 网络 agent-obs
+LANGFUSE_ENABLED=true
+LANGFUSE_HOST=http://langfuse-web:3000            # 容器加入 agent-obs 网络时使用；宿主机直连用 http://172.19.160.130:3300
+LANGFUSE_PUBLIC_KEY=pk-lf-...                     # 来自 /home/shy/deploy/langfuse/keys.env
+LANGFUSE_SECRET_KEY=sk-lf-...                     # 仅后端持有，严禁下发浏览器
+LANGFUSE_CAPTURE_INPUT_OUTPUT=true                # 私有化受控开启（保留 langfuse.py 密钥/URL 脱敏）
+LANGFUSE_MAX_ATTRIBUTE_LENGTH=16384               # 适度放宽以完整保留 RAG 召回片段
+ASTRON_TRACE_CONTEXT_SECRET=&lt;32-byte-random-hex&gt;  # Workflow → Agent W3C 上下文 HMAC 签名密钥</code></pre>
+      </section>
+
+      <!-- ==================== 第 11 章 ==================== -->
+      <section id="ch11" class="chapter">
+        <h2><span class="ch-num">11</span>分阶段实施路线与验收测试方案</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>阶段</th><th>周期</th><th>核心工程交付</th><th>关键验收用例（DoD）</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Phase 1</strong><br><span class="tag tag-blue">离线 MVP + 工具 Mock</span></td>
+                <td>2~3 周</td>
+                <td>1. <code>core/common</code> + <code>core/agent</code> + <code>core/workflow</code> 标准元数据、<code>trace_id</code> 回传与 <code>eval_tool_policy</code> Mock 拦截；<br>2. <code>AgentRun.langfuse_trace_id</code> 迁移 + 新建 <code>astron_console.evaluations</code>；<br>3. L1 五大模板 + 3 步初始化向导；<br>4. 前端 <code>/evaluation/*</code> 目录页、单 Agent 工作台（概览/离线/数据集/配置）与诊断抽屉（含就地修数据集与单条重跑）。</td>
+                <td>• 个人空间与团队空间数据严格互不可见；<br>• 对含写操作/RPA Agent 跑 20 条 Mock 离线实验：0 外部写副作用、Langfuse 完整落盘 Dataset Run 与 Mocked Observations；<br>• 支持 Draft 与已发布版本 A/B 对比。</td>
+              </tr>
+              <tr>
+                <td><strong>Phase 2</strong><br><span class="tag tag-purple">在线测评 + 审查飞轮</span></td>
+                <td>2~3 周</td>
+                <td>1. 同步 Langfuse v2 Evaluators &amp; Evaluation Rules（含变量映射与 <code>requires_reference</code> 防呆）；<br>2. 线上低分/报错/点踩自动入审查队列（同步 Annotation Queue）；<br>3. 历史 Trace 抽样补跑；<br>4. 诊断抽屉补齐评估器即时 Dry-Run 调试与 Trace 工具快照自动录制（<code>record_replay</code>）。</td>
+                <td>• 生产流量触发异步打分，对话 P99 延迟增量 &lt; 5ms；<br>• 人工审查 10 秒内完成打分覆写 + Badcase 入库数据集，并保留 <code>sourceTraceId</code>。</td>
+              </tr>
+              <tr>
+                <td><strong>Phase 3</strong><br><span class="tag tag-ok">校准治理 + 发布门禁</span></td>
+                <td>2 周</td>
+                <td>1. 校准集一键验证与 Cohen's Kappa / Precision / Recall / 混淆矩阵面板；<br>2. Pairwise A/B 双向 Swap 位置消偏引擎；<br>3. 对接 <code>astron_console.publishing</code> 发布审批门禁。</td>
+                <td>• 门禁评估器 κ &lt; 0.75 时 UI 阻断启用为强门禁；<br>• 离线实验未达阈值时团队发布审批自动提示/阻断。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+// 代码示例 Tab 切换
+function switchCodeTab(btn, paneId) {
+  const wrap = btn.parentNode;
+  wrap.querySelectorAll('.code-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  let el = wrap.nextElementSibling;
+  while (el && el.classList.contains('code-pane')) {
+    el.classList.toggle('active', el.id === paneId);
+    el = el.nextElementSibling;
+  }
+}
+
+// 左侧目录滚动高亮 (Scroll Spy)
+const links = Array.from(document.querySelectorAll('#tocNav a'));
+const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+function updateActiveToc() {
+  let current = sections[0];
+  for (const sec of sections) {
+    if (sec.getBoundingClientRect().top <= 110) current = sec;
+  }
+  if (!current) return;
+  links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current.id));
+}
+window.addEventListener('scroll', updateActiveToc, { passive: true });
+updateActiveToc();
+</script>
+</body>
+</html>

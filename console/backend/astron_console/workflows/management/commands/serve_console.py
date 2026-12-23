@@ -46,6 +46,15 @@ class Command(BaseCommand):
                 subprocess.Popen(
                     [
                         sys.executable,
+                        "manage.py",
+                        "run_evaluation_worker",
+                    ]
+                )
+            )
+            children.append(
+                subprocess.Popen(
+                    [
+                        sys.executable,
                         "-m",
                         "uvicorn",
                         "astron_console.asgi:application",

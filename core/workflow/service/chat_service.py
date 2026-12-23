@@ -567,6 +567,31 @@ async def _run(
 
     config = LangfuseConfig.from_env()
     caller = chat_vo.ext.get("caller", "")
+    eval_env = str(chat_vo.ext.get("eval_env") or "")
+    space_id = chat_vo.ext.get("space_id")
+    scope_key = str(
+        chat_vo.ext.get("astron_scope_key")
+        or (f"space:{space_id}" if space_id not in (None, "") else f"personal:{chat_vo.uid}")
+    )
+    experiment_id = str(chat_vo.ext.get("experiment_id") or "")
+    dataset_item_id = str(chat_vo.ext.get("dataset_item_id") or "")
+    expected_output = str(chat_vo.ext.get("expected_output") or "")
+    experiment_attrs = (
+        {
+            "langfuse.experiment.id": experiment_id,
+            "langfuse.experiment.name": str(
+                chat_vo.ext.get("experiment_name") or experiment_id
+            ),
+            "langfuse.experiment.dataset.id": str(chat_vo.ext.get("dataset_id") or ""),
+            "metadata": {
+                "astron_scope_key": scope_key,
+                "flow_id": chat_vo.flow_id,
+                "workflow_version": chat_vo.version,
+            },
+        }
+        if experiment_id
+        else None
+    )
     has_trusted_trace_attributes = any(
         str(key).startswith("langfuse.") for key in otel_baggage.get_all()
     )
@@ -580,16 +605,21 @@ async def _run(
             f"workflow:{chat_vo.flow_id}",
             user_id=chat_vo.uid,
             session_id=chat_vo.chat_id or event_id,
+            environment=eval_env,
+            version=str(chat_vo.version or ""),
+            experiment_attributes=experiment_attrs,
             tags=[
                 "astron-agent",
                 "workflow",
                 "root",
-                "release" if is_release else "debug",
+                eval_env or ("release" if is_release else "debug"),
             ],
             metadata={
                 "app_id": app_alias_id,
                 "flow_id": chat_vo.flow_id,
                 "workflow_version": chat_vo.version,
+                "space_id": space_id,
+                "astron_scope_key": scope_key,
             },
         )
     )
@@ -601,6 +631,7 @@ async def _run(
             "flow_id": chat_vo.flow_id,
             "event_id": event_id,
             "is_release": is_release,
+            "astron_scope_key": scope_key,
         },
     )
     root_attributes.update(trace_attributes)
@@ -621,6 +652,21 @@ async def _run(
         "workflow.run" if config.is_effectively_enabled else "",
         attributes=root_attributes,
     ) as span_context:
+        if experiment_id and dataset_item_id:
+            wf_otlp_span = span_context.get_otlp_span()
+            wf_span_ctx = wf_otlp_span.get_span_context()
+            if wf_span_ctx:
+                wf_exp_attrs = {
+                    "langfuse.experiment.item.id": dataset_item_id,
+                    "langfuse.experiment.item.root_observation_id": (
+                        f"{wf_span_ctx.span_id:016x}"
+                    ),
+                }
+                if expected_output and config.capture_input_output:
+                    wf_exp_attrs["langfuse.experiment.item.expected_output"] = (
+                        expected_output[: config.max_attribute_length]
+                    )
+                wf_otlp_span.set_attributes(wf_exp_attrs)
         await span.add_info_event_async(
             f"user input: {serialize_trace_payload(json.loads(chat_vo.json()))}"
         )

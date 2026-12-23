@@ -40,6 +40,7 @@ class AgentRun(models.Model):
     files = models.JSONField(default=list)
     definition = models.JSONField(default=dict)
     version_id = models.BigIntegerField(null=True)
+    langfuse_trace_id = models.CharField(max_length=64, default="", db_index=True)
     regenerate_id = models.CharField(max_length=96, null=True)
     status = models.CharField(max_length=24, default="running")
     cancel_requested = models.BooleanField(default=False)

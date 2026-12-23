@@ -54,6 +54,7 @@ def run_data(row, *, super_agent=False):
         "reasoning": row.reasoning,
         "events": row.events,
         "status": row.status,
+        "langfuseTraceId": row.langfuse_trace_id,
         "createdAt": row.create_time,
         "files": row.files + [file_data(x, super_agent=super_agent) for x in outputs],
         "regenerateId": row.regenerate_id,
@@ -410,6 +411,8 @@ def prepare(request, agent_id, session_id):
             "session_id": session.pk,
             "run_id": run.pk,
             "caller_sid": run.pk,
+            "version_id": str(version_id) if version_id is not None else "draft",
+            "eval_env": "debug" if session.kind == "debug" else "production",
             "steering": True,
             "tool_checkpoint": True,
         },
@@ -483,6 +486,7 @@ def checkpoint(run, *, final=None, error_code=""):
         "answer": run.answer,
         "reasoning": run.reasoning,
         "events": run.events,
+        "langfuse_trace_id": run.langfuse_trace_id,
         "update_time": now,
     }
     if final is None:
@@ -611,6 +615,8 @@ async def stream_run(run, payload, agent, scope, *, use_memory=True, timeout_sec
             chunk = json.loads(raw)
             if not isinstance(chunk, dict):
                 raise ValueError("Invalid upstream event")
+            if chunk.get("langfuse_trace_id") and not run.langfuse_trace_id:
+                run.langfuse_trace_id = str(chunk["langfuse_trace_id"])[:64]
             events = []
             if steering_ids := chunk.get("steering_input_ids"):
                 receipts = await sync_to_async(record_received)(run, steering_ids)

@@ -17,6 +17,7 @@ import logo from '@/assets/imgs/sidebar/agentLog.svg';
 import buildModule from './icons/primary/build.svg';
 import resourcesModule from './icons/primary/resources.svg';
 import publishModule from './icons/primary/publish.svg';
+import evaluationsModule from './icons/primary/evaluations.svg';
 import modelsModule from './icons/primary/models.svg';
 import marketModule from './icons/primary/market.svg';
 import adminModule from './icons/primary/admin.svg';
@@ -215,26 +216,34 @@ export default function ResourceNavigation(): ReactElement {
 
   const section = pathname.startsWith('/resource/')
     ? 'resources'
-    : pathname.startsWith('/store/') || pathname === '/home'
-      ? 'market'
-      : pathname.startsWith('/management/model')
-        ? 'models'
-        : pathname.startsWith('/management/release')
-          ? 'publishing'
-          : pathname.startsWith('/management/') ||
-              pathname.startsWith('/enterprise/') ||
-              pathname === '/space' ||
-              pathname.startsWith('/space/invitations') ||
-              pathname.startsWith('/space/space-detail/') ||
-              pathname.startsWith('/team/')
-            ? 'management'
-            : 'build';
+    : pathname.startsWith('/evaluation')
+      ? 'evaluations'
+      : pathname.startsWith('/store/') || pathname === '/home'
+        ? 'market'
+        : pathname.startsWith('/management/model')
+          ? 'models'
+          : pathname.startsWith('/management/release')
+            ? 'publishing'
+            : pathname.startsWith('/management/') ||
+                pathname.startsWith('/enterprise/') ||
+                pathname === '/space' ||
+                pathname.startsWith('/space/invitations') ||
+                pathname.startsWith('/space/space-detail/') ||
+                pathname.startsWith('/team/')
+              ? 'management'
+              : 'build';
   const modules = [
     {
       id: 'build',
       label: '构建',
       path: '/space/agent',
       icon: buildModule,
+    },
+    {
+      id: 'evaluations',
+      label: '测评',
+      path: '/evaluation/agents',
+      icon: evaluationsModule,
     },
     {
       id: 'resources',
@@ -466,6 +475,15 @@ export default function ResourceNavigation(): ReactElement {
                 <>
                   <p className={styles.groupLabel}>资源管理</p>
                   {resources.map(([path, label]) => link(path, label))}
+                </>
+              )}
+              {section === 'evaluations' && (
+                <>
+                  <p className={styles.groupLabel}>测评与数据飞轮</p>
+                  {link('/evaluation/agents', 'Agent 测评')}
+                  {link('/evaluation/datasets', '数据集库')}
+                  {link('/evaluation/evaluators', '评估器管理')}
+                  {link('/evaluation/reviews', '审查队列')}
                 </>
               )}
               {section === 'market' && (

@@ -46,3 +46,6 @@ class ReasonChatCompletionChunk(ChatCompletionChunk):
     steering_input_ids: list[str] = Field(
         default_factory=list, exclude_if=lambda ids: not ids
     )
+    langfuse_trace_id: str = Field(
+        default="", exclude_if=lambda trace_id: not trace_id
+    )

@@ -35,6 +35,7 @@ const EnterpriseSpace = lazy(() => import('@/pages/space/enterprise'));
 
 const TeamCreate = lazy(() => import('@/pages/space/team-create'));
 const ReleaseManagement = lazy(() => import('@/pages/publishing'));
+const EvaluationsPage = lazy(() => import('@/pages/evaluations'));
 const PublishedChat = lazy(() => import('@/pages/publishing/chat'));
 const AgentMarket = lazy(() => import('@/pages/publishing/market'));
 const WechatCallback = lazy(() => import('@/pages/channels/wechat-callback'));
@@ -112,6 +113,14 @@ const routes = [
         element: (
           <Suspense fallback={<Loading />}>
             <ReleaseManagement />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/evaluation/*',
+        element: (
+          <Suspense fallback={<Loading />}>
+            <EvaluationsPage />
           </Suspense>
         ),
       },
