@@ -28,6 +28,7 @@ dependencies = [
   "pyyaml>=6,<7",
   "pillow>=12.2,<14",
   "mutagen>=1.47,<2",
+  "deepeval>=3.0,<4.0",
 ]
 
 [project.optional-dependencies]

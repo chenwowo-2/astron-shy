@@ -29,6 +29,7 @@ import type { FlowType } from '@/components/workflow/types';
 import { getFixedUrl } from '@/components/workflow/utils';
 import {
   EllipsisOutlined,
+  ExperimentOutlined,
   PlusOutlined,
   UploadOutlined,
   ReloadOutlined,
@@ -349,6 +350,17 @@ export default function WorkflowList(): ReactElement {
                       </span>
                     )}
                     <div className={styles.cardMenus}>
+                      <button
+                        type="button"
+                        className={styles.evalEntryBtn}
+                        onClick={e => {
+                          e.stopPropagation();
+                          navigate(`/evaluation/workflows/${flow.id}`);
+                        }}
+                      >
+                        <ExperimentOutlined />
+                        <span>测评</span>
+                      </button>
                       <Button
                         type="text"
                         aria-label={`${flow.favorite ? '取消收藏' : '收藏'} ${flow.name}`}

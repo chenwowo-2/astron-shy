@@ -17,6 +17,7 @@ import logo from '@/assets/imgs/sidebar/agentLog.svg';
 import buildModule from './icons/primary/build.svg';
 import resourcesModule from './icons/primary/resources.svg';
 import publishModule from './icons/primary/publish.svg';
+import evaluationsModule from './icons/primary/evaluations.svg';
 import modelsModule from './icons/primary/models.svg';
 import marketModule from './icons/primary/market.svg';
 import adminModule from './icons/primary/admin.svg';
@@ -56,6 +57,7 @@ const resources = [
   ['/resource/skill', 'Skill 文件'],
   ['/resource/sandbox', '沙箱配置'],
   ['/resource/automation', '定时自动化'],
+  ['/resource/eval', '评测集'],
 ] as const;
 
 export default function ResourceNavigation(): ReactElement {
@@ -186,9 +188,17 @@ export default function ResourceNavigation(): ReactElement {
           spaceType: selected?.enterpriseId ? 'team' : 'personal',
           spaceAvatar: selected?.avatarUrl || '',
         }),
-      pathname.startsWith('/space/super-agents')
-        ? '/space/super-agents'
-        : '/space/agent'
+      pathname.startsWith('/resource/eval')
+        ? '/resource/eval'
+        : pathname.startsWith('/evaluation/')
+          ? pathname.startsWith('/evaluation/workflows')
+            ? '/evaluation/workflows'
+            : pathname.startsWith('/evaluation/super-agents')
+              ? '/evaluation/super-agents'
+              : '/evaluation/agents'
+          : pathname.startsWith('/space/super-agents')
+            ? '/space/super-agents'
+            : '/space/agent'
     );
   };
 
@@ -215,26 +225,34 @@ export default function ResourceNavigation(): ReactElement {
 
   const section = pathname.startsWith('/resource/')
     ? 'resources'
-    : pathname.startsWith('/store/') || pathname === '/home'
-      ? 'market'
-      : pathname.startsWith('/management/model')
-        ? 'models'
-        : pathname.startsWith('/management/release')
-          ? 'publishing'
-          : pathname.startsWith('/management/') ||
-              pathname.startsWith('/enterprise/') ||
-              pathname === '/space' ||
-              pathname.startsWith('/space/invitations') ||
-              pathname.startsWith('/space/space-detail/') ||
-              pathname.startsWith('/team/')
-            ? 'management'
-            : 'build';
+    : pathname.startsWith('/evaluation')
+      ? 'evaluations'
+      : pathname.startsWith('/store/') || pathname === '/home'
+        ? 'market'
+        : pathname.startsWith('/management/model')
+          ? 'models'
+          : pathname.startsWith('/management/release')
+            ? 'publishing'
+            : pathname.startsWith('/management/') ||
+                pathname.startsWith('/enterprise/') ||
+                pathname === '/space' ||
+                pathname.startsWith('/space/invitations') ||
+                pathname.startsWith('/space/space-detail/') ||
+                pathname.startsWith('/team/')
+              ? 'management'
+              : 'build';
   const modules = [
     {
       id: 'build',
       label: '构建',
       path: '/space/agent',
       icon: buildModule,
+    },
+    {
+      id: 'evaluations',
+      label: '测评',
+      path: '/evaluation/agents',
+      icon: evaluationsModule,
     },
     {
       id: 'resources',
@@ -466,6 +484,14 @@ export default function ResourceNavigation(): ReactElement {
                 <>
                   <p className={styles.groupLabel}>资源管理</p>
                   {resources.map(([path, label]) => link(path, label))}
+                </>
+              )}
+              {section === 'evaluations' && (
+                <>
+                  <p className={styles.groupLabel}>应用测评</p>
+                  {link('/evaluation/agents', 'Agent', agent)}
+                  {link('/evaluation/workflows', '工作流', workflow)}
+                  {link('/evaluation/super-agents', 'Super Agent', superAgent)}
                 </>
               )}
               {section === 'market' && (

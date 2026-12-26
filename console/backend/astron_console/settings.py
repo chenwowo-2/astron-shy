@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "astron_console.workflows",
     "astron_console.publishing",
     "astron_console.channels",
+    "astron_console.evaluations",
 ]
 MIDDLEWARE = [
     "astron_console.accounts.deployment.DeploymentMiddleware",
@@ -230,3 +231,20 @@ WORKFLOW_TIMEOUT_SECONDS = int(os.environ.get("WORKFLOW_TIMEOUT_SECONDS", "3600"
 
 TENANT_URL = os.environ.get("TENANT_URL", "http://core-tenant:5052")
 TENANT_INTERNAL_API_KEY = secret("TENANT_INTERNAL_API_KEY") or secret("TENANT_SECRET")
+
+LANGFUSE_ENABLED = os.environ.get("LANGFUSE_ENABLED", "false").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
+LANGFUSE_HOST = os.environ.get("LANGFUSE_HOST", "http://langfuse-web:3000").strip().rstrip("/")
+LANGFUSE_PUBLIC_KEY = secret("LANGFUSE_PUBLIC_KEY")
+LANGFUSE_SECRET_KEY = secret("LANGFUSE_SECRET_KEY")
+LANGFUSE_TIMEOUT_SECONDS = float(os.environ.get("LANGFUSE_TIMEOUT_SECONDS", "30"))
+EVALUATION_WORKER_CONCURRENCY = max(
+    1, min(16, int(os.environ.get("EVALUATION_WORKER_CONCURRENCY", "3")))
+)
+EVALUATION_CODE_TIMEOUT_SECONDS = max(
+    1.0, min(10.0, float(os.environ.get("EVALUATION_CODE_TIMEOUT_SECONDS", "3.0")))
+)

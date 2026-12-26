@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Astron Agent 测评中心 · 实际代码实现逻辑时序图与系统结构文档</title>
+<style>
+:root {
+  --primary: #315ff4;
+  --primary-soft: #eef4ff;
+  --primary-bd: #c7d9ff;
+  --ink: #18243d;
+  --sub: #475873;
+  --muted: #667790;
+  --line: #dfe6f1;
+  --line-soft: #eef2f8;
+  --bg: #f4f7fc;
+  --card: #ffffff;
+  --ok-bg: #eefaf3; --ok-fg: #137a45; --ok-bd: #bcead0;
+  --warn-bg: #fff8eb; --warn-fg: #a85e00; --warn-bd: #f9dfa7;
+  --err-bg: #fff1f2; --err-fg: #c92a3a; --err-bd: #fac5cb;
+  --purple-bg: #f4f0ff; --purple-fg: #5b32c7; --purple-bd: #dacdff;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font: 14.5px/1.72 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* ==================== 双栏目录布局（与详细设计文档保持完全一致） ==================== */
+.doc-shell { display: flex; min-height: 100vh; }
+.toc-sidebar {
+  width: 286px; flex: none; position: sticky; top: 0; height: 100vh;
+  background: #f8fafd; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.toc-brand {
+  padding: 18px 18px 14px; border-bottom: 1px solid var(--line); background: #fff;
+}
+.toc-brand-title { font-size: 15px; font-weight: 750; color: var(--ink); }
+.toc-brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.toc-nav {
+  flex: 1; overflow-y: auto; padding: 12px 10px 24px;
+}
+.toc-nav a {
+  display: block; padding: 6px 10px; border-radius: 7px; text-decoration: none;
+  color: var(--sub); font-size: 13px; line-height: 1.45; margin-bottom: 2px;
+  transition: all 140ms ease;
+}
+.toc-nav a:hover { background: #eaf0fa; color: var(--primary); }
+.toc-nav a.active { background: var(--primary-soft); color: var(--primary); font-weight: 650; }
+.toc-nav a.sub { padding-left: 22px; font-size: 12px; color: var(--muted); }
+.toc-footer {
+  padding: 12px 14px; border-top: 1px solid var(--line); background: #fff;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.toc-footer-row { display: flex; gap: 7px; }
+
+.doc-main { flex: 1; min-width: 0; padding: 28px 40px 64px; }
+.doc-container { max-width: 1100px; margin: 0 auto; }
+
+/* ==================== 封面 ==================== */
+.doc-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f3f7ff 100%);
+  border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px;
+  margin-bottom: 24px; box-shadow: 0 2px 8px rgba(24,36,61,0.04);
+}
+.doc-kicker {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650;
+  color: var(--primary); background: var(--primary-soft); border: 1px solid var(--primary-bd);
+  padding: 3px 10px; border-radius: 99px; margin-bottom: 12px;
+}
+.doc-hero h1 { font-size: 25px; line-height: 1.32; font-weight: 750; letter-spacing: -0.02em; margin-bottom: 10px; }
+.doc-hero .lead { font-size: 14.5px; color: var(--sub); max-width: 900px; }
+.meta-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line);
+}
+.meta-box { background: #fff; border: 1px solid var(--line-soft); border-radius: 9px; padding: 10px 12px; }
+.meta-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+.meta-val { font-size: 13px; font-weight: 650; color: var(--ink); margin-top: 2px; }
+
+/* ==================== 章节卡片 ==================== */
+.chapter {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 26px 30px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(24,36,61,0.03);
+}
+.chapter h2 {
+  font-size: 19px; font-weight: 750; color: var(--ink);
+  padding-bottom: 12px; margin-bottom: 18px; border-bottom: 2px solid var(--primary-soft);
+  display: flex; align-items: center; gap: 10px;
+}
+.ch-num {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; flex: none;
+}
+.chapter h3 { font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 20px 0 10px; }
+.chapter p { margin-bottom: 11px; color: #2a3a54; }
+.chapter ul { margin: 6px 0 14px 20px; color: #2a3a54; }
+.chapter li { margin-bottom: 5px; }
+
+/* ==================== 通用元素 ==================== */
+.callout {
+  padding: 13px 16px; border-radius: 10px; margin: 14px 0 16px; font-size: 13.5px; line-height: 1.6;
+  border: 1px solid var(--primary-bd); background: var(--primary-soft); color: #1d398a;
+}
+.callout.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: #11663a; }
+.callout.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: #854d00; }
+
+.tag {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px;
+  font-size: 11.5px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+}
+.tag-blue { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-bd); }
+.tag-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.tag-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+.tag-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+.tag-purple { background: var(--purple-bg); color: var(--purple-fg); border-color: var(--purple-bd); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  border: 1px solid #cbd6ea; background: #fff; color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-primary:hover { background: #244ed6; color: #fff; }
+
+.table-wrap { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 10px 13px; background: #f7f9fd; color: var(--sub);
+  font-weight: 650; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+td { padding: 10px 13px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fafcff; }
+
+code {
+  font-family: var(--mono); font-size: 12px; background: #eef3fb; color: #2142a6;
+  padding: 1px 5px; border-radius: 4px;
+}
+.diagram-box {
+  background: #fafcff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px; margin: 14px 0 18px; overflow-x: auto;
+}
+.diagram-cap {
+  text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 10px;
+}
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 12px 0 16px; }
+.mini-card {
+  border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; background: #fcfdff;
+}
+.mini-card h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--ink); }
+.mini-card p { margin: 0; font-size: 12.5px; color: var(--sub); }
+
+/* 分布进度条 */
+.bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12.5px; }
+.bar-label { width: 220px; flex: none; color: var(--ink); font-weight: 600; }
+.bar-track { flex: 1; height: 10px; border-radius: 99px; background: #edf1f7; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 99px; }
+.bar-val { width: 155px; flex: none; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+@media print {
+  .toc-sidebar { display: none; }
+  .doc-main { padding: 0; }
+  .chapter { break-inside: avoid-page; box-shadow: none; }
+}
+@media (max-width: 960px) {
+  .toc-sidebar { display: none; }
+  .doc-main { padding: 16px; }
+  .meta-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .bar-row { flex-direction: column; align-items: stretch; gap: 4px; }
+  .bar-label, .bar-val { width: auto; text-align: left; }
+}
+</style>
+</head>
+<body>
+
+<div class="doc-shell">
+  <!-- ==================== 左侧目录 ==================== -->
+  <aside class="toc-sidebar">
+    <div class="toc-brand">
+      <div class="toc-brand-title">实现逻辑时序与结构文档</div>
+      <div class="toc-brand-sub">Code-Truth Architecture &amp; Sequences</div>
+    </div>
+    <nav class="toc-nav" id="tocNav">
+      <a href="#s1">1. 代码改动分布与模块占比</a>
+      <a href="#s2">2. 分层模块依赖结构图</a>
+      <a href="#s3">3. 时序 1：门禁测评与 Skill/MCP 回放</a>
+      <a href="#s4">4. 时序 2：历史数据抽检与回归入集飞轮</a>
+      <a href="#s5">5. 时序 3：评测集隔离与裁判模型路由</a>
+      <a href="#s6">6. 时序 4：构建/发布入口与能力自动探测</a>
+      <a href="#s7">7. 双车道 Worker 状态机与容错恢复</a>
+      <a href="#s8">8. 9 张核心数据表 ER 关系与代码索引</a>
+    </nav>
+    <div class="toc-footer">
+      <div class="toc-footer-row">
+        <a class="btn btn-primary" style="flex:1;" href="./AGENT_EVAL_FLYWHEEL_DETAILED_DESIGN.html" target="_blank">详细设计文档</a>
+        <a class="btn" style="flex:1;" href="./astron-eval-center.html" target="_blank">UI 交互原型</a>
+      </div>
+      <button class="btn" style="width:100%;" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+  </aside>
+
+  <!-- ==================== 正文区 ==================== -->
+  <main class="doc-main">
+    <div class="doc-container">
+
+      <!-- 封面 -->
+      <header class="doc-hero">
+        <div class="doc-kicker">CODE-TRUTH IMPLEMENTATION ARCHITECTURE · 严格对齐现网源码</div>
+        <h1>Astron Agent 测评中心与数据飞轮 · 实际代码结构与核心调用时序图</h1>
+        <p class="lead">
+          本文档完全依据当前仓库真实落地源码（<code>console/frontend</code>、<code>console/backend</code>、<code>core/agent</code>、<code>core/workflow</code>、<code>core/common</code>）绘制，精确到真实模块文件名、类名、函数名与 REST 路由，用于研发评审、交接排障与二次扩展。
+        </p>
+        <div class="meta-grid">
+          <div class="meta-box"><div class="meta-label">业务代码总计</div><div class="meta-val">55 个源码文件 · +19,924 行</div></div>
+          <div class="meta-box"><div class="meta-label">核心后端 / 前端占比</div><div class="meta-val">后端 66.0% · 前端 32.3%</div></div>
+          <div class="meta-box"><div class="meta-label">底层核心微服务改动</div><div class="meta-val">core/* 7 文件 · 仅 +364 行</div></div>
+          <div class="meta-box"><div class="meta-label">配套交互与设计文档</div><div class="meta-val">docs/zh/evaluation/ 3 份 HTML</div></div>
+        </div>
+      </header>
+
+      <!-- ==================== 1. 代码改动分布 ==================== -->
+      <section id="s1" class="chapter">
+        <h2><span class="ch-num">1</span>代码改动分布与各模块占用情况</h2>
+        <p>
+          基于主干基线 <code>bbaa5df0</code> 到当前现网实现统计（已清理历史 CRLF 噪声及旧死代码），全部代码改动呈现<strong>「控制台业务高度内聚、底层核心微服务极小侵入」</strong>的健康形态：
+        </p>
+
+        <div class="mini-card" style="margin:14px 0 18px;padding:16px 18px;">
+          <div class="bar-row">
+            <div class="bar-label">Console 后端测评引擎（含单测）</div>
+            <div class="bar-track"><div class="bar-fill" style="width:40.9%;background:#315ff4;"></div></div>
+            <div class="bar-val">20 文件 · +8,151 行 (40.9%)</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">Console 前端测评页面与集成</div>
+            <div class="bar-track"><div class="bar-fill" style="width:32.3%;background:#6d4aff;"></div></div>
+            <div class="bar-val">19 文件 · +6,431 行 (32.3%)</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">开源金标离线 JSON 与抓取脚本</div>
+            <div class="bar-track"><div class="bar-fill" style="width:24.7%;background:#0ea5e9;"></div></div>
+            <div class="bar-val">2 文件 · +4,929 行 (24.7%)</div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label">核心微服务（agent / workflow / common）</div>
+            <div class="bar-track"><div class="bar-fill" style="width:1.8%;min-width:10px;background:#f59e0b;"></div></div>
+            <div class="bar-val">7 文件 · +364 行 (1.8%)</div>
+          </div>
+          <div class="bar-row" style="margin-bottom:0;">
+            <div class="bar-label">Console 后端既有模块接入配置</div>
+            <div class="bar-track"><div class="bar-fill" style="width:0.3%;min-width:6px;background:#16a34a;"></div></div>
+            <div class="bar-val">7 文件 · +49 行 (0.3%)</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>所属层级 / 模块</th><th>文件数</th><th>新增 / 删除行数</th><th>占源码比例</th><th>关键组成说明</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong><code>console/backend/astron_console/evaluations/</code></strong><br>（不含 benchmarks 数据）</td>
+                <td>20</td>
+                <td><code>+8,151 / -0</code></td>
+                <td><strong>40.9%</strong></td>
+                <td><code>views.py</code>(2,101)、<code>history_engine.py</code>(1,139)、<code>replay_runner.py</code>(810)、<code>test_evaluations.py</code>(716)、<code>deepeval_adapter.py</code>(687)、<code>builtin_catalog.py</code>(653)、<code>models.py</code>(377)、<code>langfuse_client.py</code>(367)、<code>verifiers.py</code>(351)、<code>0001_initial.py</code>(303)、<code>code_sandbox.py</code>(259)、<code>evaluators_engine.py</code>(249)、<code>run_evaluation_worker.py</code>(89)</td>
+              </tr>
+              <tr>
+                <td><strong><code>console/frontend/src/pages/evaluations/</code> + <code>services/</code></strong></td>
+                <td>9</td>
+                <td><code>+6,240 / -0</code></td>
+                <td><strong>31.3%</strong></td>
+                <td><code>AgentWorkspace.tsx</code>(1,785)、<code>EvalSuitePage.tsx</code>(1,598)、<code>NewExperimentModal.tsx</code>(730)、<code>services/evaluations.ts</code>(552)、<code>index.module.scss</code>(540)、<code>EvaluatorModal.tsx</code>(502)、<code>index.tsx</code>(277)、<code>DiagnosisDrawer.tsx</code>(248)</td>
+              </tr>
+              <tr>
+                <td><strong><code>console/backend/.../evaluations/benchmarks/</code></strong></td>
+                <td>2</td>
+                <td><code>+4,929 / -0</code></td>
+                <td><strong>24.7%</strong></td>
+                <td><code>official_benchmarks.json</code>(4,210 行，8 套 × 15 条离线开源金标原文) + <code>fetch_benchmarks.py</code>(719 行抓取脚本)</td>
+              </tr>
+              <tr>
+                <td><strong><code>core/agent/</code></strong></td>
+                <td>5</td>
+                <td><code>+269 / -6</code></td>
+                <td><strong>1.4%</strong></td>
+                <td><code>deepagents_runner.py</code>(+156)、<code>workflow_agent.py</code>(+86/-6)、<code>base_inputs.py</code>(+19)、<code>workflow_agent_builder.py</code>(+5)、<code>completion_chunk.py</code>(+3)</td>
+              </tr>
+              <tr>
+                <td><strong><code>console/frontend/</code>（已有菜单/构建/发布集成）</strong></td>
+                <td>10</td>
+                <td><code>+191 / -21</code></td>
+                <td><strong>1.0%</strong></td>
+                <td>导航栏 <code>resource-navigation</code>、构建页 <code>agents/list.tsx</code> &amp; <code>workflow/list.tsx</code> &amp; <code>catalog.module.scss</code>、发布页 <code>publishing/index.tsx</code>、路由与资源入口</td>
+              </tr>
+              <tr>
+                <td><strong><code>console/backend/</code>（已有模块与配置接入）</strong></td>
+                <td>7</td>
+                <td><code>+49 / -0</code></td>
+                <td><strong>0.25%</strong></td>
+                <td><code>settings.py</code>(+18)、<code>0007_agentrun_langfuse_trace_id.py</code>(+13)、<code>serve_console.py</code>(+9)、<code>conversations.py</code>(+6)、<code>conversation_models.py</code>(+1)、<code>urls.py</code>(+1)、<code>pyproject.toml</code>(+1)</td>
+              </tr>
+              <tr>
+                <td><strong><code>core/common/</code> &amp; <code>core/workflow/</code></strong></td>
+                <td>2</td>
+                <td><code>+95 / -4</code></td>
+                <td><strong>0.45%</strong></td>
+                <td><code>core/common/otlp/trace/langfuse.py</code>(+48/-3)、<code>core/workflow/service/chat_service.py</code>(+47/-1)</td>
+              </tr>
+              <tr>
+                <td><strong><code>docs/zh/evaluation/</code>（文档与交互原型）</strong></td>
+                <td>3 份 HTML</td>
+                <td>独立文档目录</td>
+                <td>文档资产</td>
+                <td><code>AGENT_EVAL_FLYWHEEL_DETAILED_DESIGN.html</code>、<code>astron-eval-center.html</code>、<code>AGENT_EVAL_IMPLEMENTATION_ARCHITECTURE.html</code>（取代旧 <code>AGENT_EVAL_FLYWHEEL_DESIGN.md</code>）</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 2. 分层模块依赖结构图 ==================== -->
+      <section id="s2" class="chapter">
+        <h2><span class="ch-num">2</span>系统代码分层与模块依赖结构图</h2>
+        <p>所有跨模块依赖保持严格单向分层：前端仅调用 <code>console-hub</code> REST API；<code>console-hub</code> 内部通过 <code>replay_runner</code> / <code>history_engine</code> / <code>evaluators_engine</code> 编排，向下分别调用 <code>core/agent</code>、<code>core/workflow</code>、Langfuse v4 与 MySQL，不存在反向耦合。</p>
+        <div class="diagram-box">
+          <svg viewBox="0 0 1000 410" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="sa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475873" />
+              </marker>
+            </defs>
+            <!-- Layer 1: Presentation -->
+            <rect x="16" y="14" width="968" height="86" rx="10" fill="#eef4ff" stroke="#b9ceff"/>
+            <text x="30" y="34" font-size="12.5" font-weight="700" fill="#1d398a">Layer 1 · 前端交互层（console/frontend/src/）</text>
+            <rect x="30" y="46" width="185" height="42" rx="7" fill="#fff" stroke="#c7d9ff"/>
+            <text x="40" y="64" font-size="11.5" font-weight="650" fill="#18243d">构建/发布快捷入口</text>
+            <text x="40" y="79" font-size="10.5" fill="#526580">agents/workflow/publishing</text>
+
+            <rect x="228" y="46" width="175" height="42" rx="7" fill="#fff" stroke="#c7d9ff"/>
+            <text x="238" y="64" font-size="11.5" font-weight="650" fill="#18243d">资源 · 评测集</text>
+            <text x="238" y="79" font-size="10.5" fill="#526580">EvalSuitePage.tsx</text>
+
+            <rect x="416" y="46" width="185" height="42" rx="7" fill="#fff" stroke="#c7d9ff"/>
+            <text x="426" y="64" font-size="11.5" font-weight="650" fill="#18243d">测评目录 &amp; 应用工作台</text>
+            <text x="426" y="79" font-size="10.5" fill="#526580">index.tsx / AgentWorkspace</text>
+
+            <rect x="614" y="46" width="180" height="42" rx="7" fill="#fff" stroke="#c7d9ff"/>
+            <text x="624" y="64" font-size="11.5" font-weight="650" fill="#18243d">弹窗与诊断抽屉</text>
+            <text x="624" y="79" font-size="10.5" fill="#526580">NewExp/Evaluator/Diagnosis</text>
+
+            <rect x="807" y="46" width="163" height="42" rx="7" fill="#f8fafd" stroke="#85a7ff"/>
+            <text x="817" y="64" font-size="11.5" font-weight="650" fill="#2142a6">API 客户端层</text>
+            <text x="817" y="79" font-size="10.5" fill="#526580">services/evaluations.ts</text>
+
+            <!-- Layer 2: Control Plane + Dual Worker -->
+            <rect x="16" y="120" width="968" height="86" rx="10" fill="#ffffff" stroke="#85a7ff" stroke-width="1.3"/>
+            <text x="30" y="140" font-size="12.5" font-weight="700" fill="#18243d">Layer 2 · Console Hub 接入与调度层（console/backend/astron_console/evaluations/）</text>
+            <rect x="30" y="152" width="290" height="42" rx="7" fill="#f8fafd" stroke="#dfe6f1"/>
+            <text x="42" y="170" font-size="11.5" font-weight="650" fill="#18243d">urls.py + views.py (24 REST APIs)</text>
+            <text x="42" y="185" font-size="10.5" fill="#526580">resolve_scope 隔离 · 入队 · 轮询 · 组合/金标管理</text>
+
+            <rect x="336" y="152" width="320" height="42" rx="7" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="348" y="170" font-size="11.5" font-weight="650" fill="#137a45">serve_console.py → run_evaluation_worker.py</text>
+            <text x="348" y="185" font-size="10.5" fill="#15803d">双车道线程：eval-exp-worker + eval-hist-worker + 孤儿恢复</text>
+
+            <rect x="672" y="152" width="298" height="42" rx="7" fill="#fffaf0" stroke="#f9dfa7"/>
+            <text x="684" y="170" font-size="11.5" font-weight="650" fill="#a85e00">builtin_catalog.py + official_benchmarks.json</text>
+            <text x="684" y="185" font-size="10.5" fill="#854d00">13 预置评测器 + 8×15 离线开源金标同步 + 推荐规则</text>
+
+            <!-- Layer 3: Execution Engines -->
+            <rect x="16" y="226" width="968" height="86" rx="10" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="30" y="246" font-size="12.5" font-weight="700" fill="#5b32c7">Layer 3 · 核心执行与打分引擎层</text>
+            <rect x="30" y="258" width="218" height="42" rx="7" fill="#fff" stroke="#dacdff"/>
+            <text x="40" y="276" font-size="11.5" font-weight="650" fill="#18243d">replay_runner.py</text>
+            <text x="40" y="291" font-size="10.5" fill="#526580">3 并发回放 · 10/30/60s 重试 · Diff</text>
+
+            <rect x="260" y="258" width="222" height="42" rx="7" fill="#fff" stroke="#dacdff"/>
+            <text x="270" y="276" font-size="11.5" font-weight="650" fill="#18243d">history_engine.py</text>
+            <text x="270" y="291" font-size="10.5" fill="#526580">采样率拉取 · 异步批检 · 4 级容量治理</text>
+
+            <rect x="494" y="258" width="236" height="42" rx="7" fill="#fff" stroke="#dacdff"/>
+            <text x="504" y="276" font-size="11.5" font-weight="650" fill="#18243d">evaluators_engine.py + deepeval_adapter.py</text>
+            <text x="504" y="291" font-size="10.5" fill="#526580">L0/L1/L2 调度 · AstronDeepEvalLLM</text>
+
+            <rect x="742" y="258" width="228" height="42" rx="7" fill="#fff" stroke="#dacdff"/>
+            <text x="752" y="276" font-size="11.5" font-weight="650" fill="#18243d">verifiers.py + code_sandbox.py</text>
+            <text x="752" y="291" font-size="10.5" fill="#526580">IFEval / BFCL AST / GSM8K / 安全沙箱</text>
+
+            <!-- Layer 4: Core Services & Storage -->
+            <rect x="16" y="332" width="968" height="66" rx="10" fill="#f8fafd" stroke="#cbd5e1"/>
+            <text x="30" y="352" font-size="12.5" font-weight="700" fill="#334155">Layer 4 · 下游核心微服务、观测底座与持久化存储</text>
+            <rect x="30" y="360" width="224" height="30" rx="6" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="42" y="379" font-size="11" font-weight="600" fill="#92400e">core/agent (DeepAgentsRunner)</text>
+
+            <rect x="266" y="360" width="224" height="30" rx="6" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="278" y="379" font-size="11" font-weight="600" fill="#92400e">core/workflow (chat_service)</text>
+
+            <rect x="502" y="360" width="224" height="30" rx="6" fill="#eef4ff" stroke="#c7d9ff"/>
+            <text x="514" y="379" font-size="11" font-weight="600" fill="#2142a6">Langfuse v4 + core/common OTLP</text>
+
+            <rect x="738" y="360" width="232" height="30" rx="6" fill="#ffffff" stroke="#94a3b8"/>
+            <text x="750" y="379" font-size="11" font-weight="600" fill="#1e293b">MySQL (models.py · 9 张表)</text>
+
+            <!-- Vertical flow arrows -->
+            <line x1="175" y1="100" x2="175" y2="118" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="495" y1="100" x2="495" y2="118" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="175" y1="206" x2="175" y2="224" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="495" y1="206" x2="495" y2="224" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="140" y1="312" x2="140" y2="330" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="375" y1="312" x2="375" y2="330" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="615" y1="312" x2="615" y2="330" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+            <line x1="855" y1="312" x2="855" y2="330" stroke="#475873" stroke-width="1.5" marker-end="url(#sa)"/>
+          </svg>
+          <div class="diagram-cap">图 2-1 测评中心 4 层代码依赖结构图（严格单向调用）</div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. 时序 1：门禁测评与 Skill/MCP 回放 ==================== -->
+      <section id="s3" class="chapter">
+        <h2><span class="ch-num">3</span>核心时序 1：门禁测评异步执行与 Skill / MCP 安全回放</h2>
+        <p>完整展示用户发起门禁测评到 <code>eval-exp-worker</code> 3 并发异步执行、<code>core/agent</code> 工具/Skill 策略拦截、DeepEval/L0 打分及前端实时展示的真实代码调用链路：</p>
+        <div class="diagram-box">
+          <svg viewBox="0 0 1020 620" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="q1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#315ff4" />
+              </marker>
+              <marker id="q1r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#137a45" />
+              </marker>
+            </defs>
+
+            <!-- Participants -->
+            <rect x="14" y="12" width="136" height="40" rx="8" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="82" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d398a">Frontend UI</text>
+            <text x="82" y="45" text-anchor="middle" font-size="10" fill="#526580">AgentWorkspace</text>
+
+            <rect x="178" y="12" width="142" height="40" rx="8" fill="#f8fafd" stroke="#94a3b8"/>
+            <text x="249" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#18243d">Django Views</text>
+            <text x="249" y="45" text-anchor="middle" font-size="10" fill="#526580">views.py + MySQL</text>
+
+            <rect x="348" y="12" width="152" height="40" rx="8" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="424" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#137a45">Exp Worker</text>
+            <text x="424" y="45" text-anchor="middle" font-size="10" fill="#15803d">replay_runner.py</text>
+
+            <rect x="528" y="12" width="156" height="40" rx="8" fill="#fff8eb" stroke="#fbbf24"/>
+            <text x="606" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">core/agent | workflow</text>
+            <text x="606" y="45" text-anchor="middle" font-size="10" fill="#92400e">DeepAgentsRunner</text>
+
+            <rect x="712" y="12" width="152" height="40" rx="8" fill="#f4f0ff" stroke="#c4b5fd"/>
+            <text x="788" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b32c7">Eval Engine</text>
+            <text x="788" y="45" text-anchor="middle" font-size="10" fill="#5b32c7">L0 + DeepEval SDK</text>
+
+            <rect x="890" y="12" width="116" height="40" rx="8" fill="#eef4ff" stroke="#93c5fd"/>
+            <text x="948" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">Langfuse v4</text>
+            <text x="948" y="45" text-anchor="middle" font-size="10" fill="#3b5598">Public API</text>
+
+            <!-- Lifelines -->
+            <line x1="82" y1="52" x2="82" y2="606" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="249" y1="52" x2="249" y2="606" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="424" y1="52" x2="424" y2="606" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="606" y1="52" x2="606" y2="606" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="788" y1="52" x2="788" y2="606" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="948" y1="52" x2="948" y2="606" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+
+            <!-- Step 1 -->
+            <line x1="82" y1="82" x2="245" y2="82" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q1)"/>
+            <text x="90" y="76" font-size="11" fill="#18243d">1. POST /evaluations/experiments (组合/数据集/范围/replayMode)</text>
+
+            <!-- Step 2 -->
+            <rect x="234" y="92" width="30" height="36" rx="4" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="272" y="108" font-size="10.5" fill="#475873">resolve_scope 校验 → 展开用例 → 创建 EvalExperiment(queued) + Items</text>
+            <line x1="245" y1="128" x2="86" y2="128" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q1r)"/>
+            <text x="92" y="122" font-size="11" fill="#137a45">2. 立即返回 201 (queued) · 前端启动 2.5s 轮询</text>
+
+            <!-- Step 3 -->
+            <line x1="424" y1="162" x2="253" y2="162" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q1)"/>
+            <text x="262" y="156" font-size="11" fill="#18243d">3. claim_queued_experiment() 抢占任务 → status=running</text>
+
+            <!-- Concurrent Loop Box -->
+            <rect x="330" y="182" width="668" height="332" rx="10" fill="rgba(49,95,244,0.03)" stroke="#9cb8ff" stroke-dasharray="6 3"/>
+            <rect x="330" y="182" width="290" height="22" rx="6" fill="#eef4ff" stroke="#9cb8ff"/>
+            <text x="340" y="197" font-size="11" font-weight="700" fill="#1d398a">par [Semaphore(3) 并发 · 单条 240s 硬超时]</text>
+
+            <!-- Step 4 -->
+            <line x1="424" y1="228" x2="602" y2="228" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q1)"/>
+            <text x="432" y="221" font-size="10.5" fill="#18243d">4. _execute_target_with_retry() 传入 eval_tool_policy</text>
+            <text x="432" y="242" font-size="10" fill="#64748b">(Agent: _build_agent_eval_payload 保留 Skill 沙箱)</text>
+
+            <!-- Step 5: Tool interception -->
+            <rect x="546" y="254" width="122" height="58" rx="6" fill="#fffbeb" stroke="#fbbf24"/>
+            <text x="607" y="271" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">_intercept_eval_tool</text>
+            <text x="607" y="286" text-anchor="middle" font-size="9.5" fill="#78350f">/skills/ 只读豁免放行</text>
+            <text x="607" y="299" text-anchor="middle" font-size="9.5" fill="#78350f">readonly_guard 护写 / mock</text>
+
+            <!-- Step 6 -->
+            <line x1="602" y1="330" x2="428" y2="330" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q1r)"/>
+            <text x="432" y="324" font-size="10.5" fill="#137a45">5. SSE 返回 output / tool_calls / langfuse_trace_id</text>
+            <text x="432" y="344" font-size="10" fill="#a85e00">遇 HTTP 408/429/500/502/503/504 按 (10s, 30s, 60s) 退避重试</text>
+
+            <!-- Step 7 -->
+            <line x1="424" y1="376" x2="784" y2="376" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q1)"/>
+            <text x="434" y="370" font-size="10.5" fill="#18243d">6. run_evaluator_async() 调度 L0 规则 + DeepEval 3.9.9 SDK</text>
+
+            <rect x="726" y="388" width="126" height="44" rx="6" fill="#f5f2ff" stroke="#c4b5fd"/>
+            <text x="789" y="405" text-anchor="middle" font-size="10" font-weight="650" fill="#5b32c7">L0: verifiers / sandbox</text>
+            <text x="789" y="421" text-anchor="middle" font-size="10" fill="#5b32c7">L1/L2: AstronDeepEvalLLM</text>
+
+            <line x1="784" y1="450" x2="428" y2="450" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q1r)"/>
+            <text x="434" y="444" font-size="10.5" fill="#137a45">7. 返回各维 score / passed / reason (或格式化网关错误码)</text>
+
+            <!-- Step 8 -->
+            <line x1="424" y1="478" x2="944" y2="478" stroke="#64748b" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#q1)"/>
+            <text x="530" y="472" font-size="10.5" fill="#475873">8. 静默回写 Scores 至 Langfuse（未配置或超时不阻塞）</text>
+
+            <!-- Step 9 -->
+            <line x1="424" y1="504" x2="253" y2="504" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q1)"/>
+            <text x="260" y="498" font-size="10.5" fill="#18243d">9. 落盘 EvalExperimentItem 并实时更新已完成进度</text>
+
+            <!-- Step 10 -->
+            <line x1="424" y1="542" x2="253" y2="542" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q1)"/>
+            <text x="260" y="536" font-size="11" fill="#18243d">10. _recompute_experiment_summary() 计算门禁结论 (放行/拦截)</text>
+
+            <line x1="82" y1="576" x2="245" y2="576" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q1)"/>
+            <text x="90" y="570" font-size="10.5" fill="#18243d">11. GET /experiments/:id 轮询刷新明细与诊断抽屉</text>
+          </svg>
+          <div class="diagram-cap">图 3-1 门禁测评端到端异步执行与 Skill/MCP 回放时序图</div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. 时序 2：历史数据抽检与飞轮 ==================== -->
+      <section id="s4" class="chapter">
+        <h2><span class="ch-num">4</span>核心时序 2：历史数据采样拉取、离线批检与回归集沉淀飞轮</h2>
+        <p>清晰展示「手动拉取历史数据 → 异步入队批检 → 批次明细筛选 → 唯一入口沉淀入集 / 移出」的真实执行时序，全程不重调被测应用、不跳转页面：</p>
+        <div class="diagram-box">
+          <svg viewBox="0 0 1020 560" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="q2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#315ff4" />
+              </marker>
+              <marker id="q2r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#137a45" />
+              </marker>
+            </defs>
+
+            <!-- Participants -->
+            <rect x="14" y="12" width="140" height="40" rx="8" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="84" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d398a">历史评测页</text>
+            <text x="84" y="45" text-anchor="middle" font-size="10" fill="#526580">AgentWorkspace</text>
+
+            <rect x="182" y="12" width="150" height="40" rx="8" fill="#f8fafd" stroke="#94a3b8"/>
+            <text x="257" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#18243d">Views + HistoryEng</text>
+            <text x="257" y="45" text-anchor="middle" font-size="10" fill="#526580">history_engine.py</text>
+
+            <rect x="364" y="12" width="144" height="40" rx="8" fill="#eef4ff" stroke="#93c5fd"/>
+            <text x="436" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e40af">Langfuse + AgentRun</text>
+            <text x="436" y="45" text-anchor="middle" font-size="10" fill="#3b5598">历史观测源</text>
+
+            <rect x="540" y="12" width="146" height="40" rx="8" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="613" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#137a45">Hist Worker</text>
+            <text x="613" y="45" text-anchor="middle" font-size="10" fill="#15803d">eval-hist-worker</text>
+
+            <rect x="718" y="12" width="140" height="40" rx="8" fill="#f4f0ff" stroke="#c4b5fd"/>
+            <text x="788" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b32c7">Eval Engine</text>
+            <text x="788" y="45" text-anchor="middle" font-size="10" fill="#5b32c7">无参考评测器</text>
+
+            <rect x="886" y="12" width="120" height="40" rx="8" fill="#fff8eb" stroke="#fbbf24"/>
+            <text x="946" y="30" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">历史回归集</text>
+            <text x="946" y="45" text-anchor="middle" font-size="10" fill="#92400e">EvalDatasetItem</text>
+
+            <!-- Lifelines -->
+            <line x1="84" y1="52" x2="84" y2="546" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="257" y1="52" x2="257" y2="546" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="436" y1="52" x2="436" y2="546" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="613" y1="52" x2="613" y2="546" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="788" y1="52" x2="788" y2="546" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="946" y1="52" x2="946" y2="546" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+
+            <!-- Phase A: Pull -->
+            <rect x="22" y="68" width="166" height="20" rx="5" fill="#eef4ff" stroke="#b9ceff"/>
+            <text x="30" y="82" font-size="10.5" font-weight="700" fill="#1d398a">阶段 A · 手动采样率拉取</text>
+
+            <line x1="84" y1="106" x2="253" y2="106" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q2)"/>
+            <text x="92" y="100" font-size="10.5" fill="#18243d">1. GET history-runs?days=7&amp;sampleRate=50&amp;limit=50</text>
+
+            <line x1="257" y1="134" x2="432" y2="134" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q2)"/>
+            <text x="266" y="128" font-size="10.5" fill="#18243d">2. 拉取 Langfuse Trace/RunPlugin + 本地 AgentRun</text>
+
+            <line x1="432" y1="162" x2="261" y2="162" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q2r)"/>
+            <text x="266" y="156" font-size="10.5" fill="#137a45">3. 合并去重 + _apply_sample_rate 等距抽样 + 标注已入集状态</text>
+
+            <line x1="253" y1="188" x2="88" y2="188" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q2r)"/>
+            <text x="92" y="182" font-size="10.5" fill="#137a45">4. 返回候选历史对话列表（供勾选或直接抽检）</text>
+
+            <!-- Phase B: Async Inspect -->
+            <rect x="22" y="210" width="186" height="20" rx="5" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="30" y="224" font-size="10.5" font-weight="700" fill="#137a45">阶段 B · 离线异步批量抽检</text>
+
+            <line x1="84" y1="248" x2="253" y2="248" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q2)"/>
+            <text x="92" y="242" font-size="10.5" fill="#18243d">5. POST /evaluations/history-evals → create_queued_history_run()</text>
+
+            <line x1="253" y1="274" x2="88" y2="274" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q2r)"/>
+            <text x="92" y="268" font-size="10.5" fill="#137a45">6. 秒级返回 queued 批次 · 留在当前页 2.5s 轮询进度</text>
+
+            <line x1="613" y1="306" x2="261" y2="306" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q2)"/>
+            <text x="270" y="300" font-size="10.5" fill="#18243d">7. claim_queued_history_run() → execute_history_run_sync() [3 并发]</text>
+
+            <line x1="613" y1="336" x2="784" y2="336" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q2)"/>
+            <text x="622" y="330" font-size="10.5" fill="#18243d">8. 取历史 input/output/toolCalls 打分</text>
+
+            <line x1="784" y1="364" x2="617" y2="364" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q2r)"/>
+            <text x="622" y="358" font-size="10.5" fill="#137a45">9. 返回每条得分并 _persist_history_progress()</text>
+
+            <!-- Phase C: Promote & Remove -->
+            <rect x="22" y="388" width="218" height="20" rx="5" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="30" y="402" font-size="10.5" font-weight="700" fill="#a85e00">阶段 C · 批次明细唯一入口入集与移出</text>
+
+            <line x1="84" y1="430" x2="253" y2="430" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q2)"/>
+            <text x="92" y="424" font-size="10.5" fill="#18243d">10. 勾选批次明细 → POST /evaluations/history-sample</text>
+
+            <line x1="257" y1="460" x2="942" y2="460" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q2)"/>
+            <text x="270" y="454" font-size="10.5" fill="#18243d">11. PII 脱敏 + input_hash 去重 + 分层限流 + 满额淘汰(永不淘汰金标) → 写入 baseline_output</text>
+
+            <line x1="84" y1="496" x2="942" y2="496" stroke="#c92a3a" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#q2)"/>
+            <text x="94" y="490" font-size="10.5" fill="#c92a3a">12. [可选] 点击「移出」→ POST /evaluations/history-unsample → 删除回归用例并恢复未入集</text>
+
+            <line x1="253" y1="528" x2="88" y2="528" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q2r)"/>
+            <text x="92" y="522" font-size="10.5" fill="#137a45">13. 静默刷新批次入集状态与顶部指标（不跳转页面）</text>
+          </svg>
+          <div class="diagram-cap">图 4-1 历史数据采样拉取、异步离线批检与历史回归集沉淀时序图</div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. 时序 3：评测集隔离与裁判模型路由 ==================== -->
+      <section id="s5" class="chapter">
+        <h2><span class="ch-num">5</span>核心时序 3：空间隔离、预置金标初始化与裁判模型动态路由</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 340" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="q3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#315ff4" />
+              </marker>
+            </defs>
+            <rect x="14" y="12" width="144" height="36" rx="8" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="86" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1d398a">EvalSuitePage</text>
+
+            <rect x="200" y="12" width="156" height="36" rx="8" fill="#f8fafd" stroke="#94a3b8"/>
+            <text x="278" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#18243d">views.py / scope</text>
+
+            <rect x="402" y="12" width="166" height="36" rx="8" fill="#fff8eb" stroke="#fbbf24"/>
+            <text x="485" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400e">builtin_catalog.py</text>
+
+            <rect x="614" y="12" width="164" height="36" rx="8" fill="#f4f0ff" stroke="#c4b5fd"/>
+            <text x="696" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5b32c7">evaluators_engine</text>
+
+            <rect x="820" y="12" width="146" height="36" rx="8" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="893" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#137a45">Astron 模型管理</text>
+
+            <line x1="86" y1="48" x2="86" y2="326" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="278" y1="48" x2="278" y2="326" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="485" y1="48" x2="485" y2="326" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="696" y1="48" x2="696" y2="326" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+            <line x1="893" y1="48" x2="893" y2="326" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+
+            <line x1="86" y1="80" x2="274" y2="80" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q3)"/>
+            <text x="94" y="74" font-size="10.5" fill="#18243d">1. GET /datasets &amp; /evaluators (携带当前空间 Header)</text>
+
+            <line x1="278" y1="112" x2="481" y2="112" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q3)"/>
+            <text x="286" y="106" font-size="10.5" fill="#18243d">2. resolve_scope() → scope_key · 幂等 ensure_official_catalog()</text>
+
+            <line x1="278" y1="146" x2="692" y2="146" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q3)"/>
+            <text x="286" y="140" font-size="10.5" fill="#18243d">3. 预置评测器按 EvalEvaluatorScopeBinding(scope_key) 覆盖展示裁判模型</text>
+
+            <line x1="86" y1="186" x2="274" y2="186" stroke="#315ff4" stroke-width="1.5" marker-end="url(#q3)"/>
+            <text x="94" y="180" font-size="10.5" fill="#18243d">4. PATCH /evaluators/:id 修改预置评测器裁判模型</text>
+
+            <rect x="220" y="198" width="120" height="32" rx="6" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="280" y="218" text-anchor="middle" font-size="10" font-weight="650" fill="#137a45">仅写本空间 Binding 表</text>
+
+            <line x1="696" y1="262" x2="889" y2="262" stroke="#315ff4" stroke-width="1.6" marker-end="url(#q3)"/>
+            <text x="704" y="256" font-size="10.5" fill="#18243d">5. 运行期 resolve_judge_model_config()</text>
+
+            <line x1="889" y1="296" x2="700" y2="296" stroke="#137a45" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#q3)"/>
+            <text x="704" y="290" font-size="10.5" fill="#137a45">6. 返回空间授权 API Key/Endpoint → AstronDeepEvalLLM</text>
+          </svg>
+          <div class="diagram-cap">图 5-1 个人/团队空间隔离与预置评测器裁判模型动态路由时序图</div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. 时序 4：构建/发布快捷入口与能力探测 ==================== -->
+      <section id="s6" class="chapter">
+        <h2><span class="ch-num">6</span>核心时序 4：构建 / 发布快捷入口与目标能力自动探测</h2>
+        <div class="grid-3">
+          <div class="mini-card">
+            <h4>① 统一蓝底药丸入口</h4>
+            <p><code>agents/list.tsx</code>、<code>workflow/list.tsx</code> 与 <code>publishing/index.tsx</code> 均挂载独立 <code>.evalEntryBtn</code>，携带 <code>?targetType=agent|workflow&amp;targetId=&lt;id&gt;</code> 直达目标应用工作台。</p>
+          </div>
+          <div class="mini-card">
+            <h4>② 能力画像自动识别</h4>
+            <p><code>views.targets_catalog</code> 解析草稿/发布配置中的知识库、<code>tools</code>、<code>mcpServerIds</code>、<code>mcpServerUrls</code>、<code>workflows</code> 与 <code>skills</code>，自动标出「知识库 / 工具与 MCP / Skill 技能」能力标签。</p>
+          </div>
+          <div class="mini-card">
+            <h4>③ 最佳默认配置装配</h4>
+            <p>根据能力画像，自动推荐 <code>default_evaluators_for_target()</code> 与 <code>recommended_benchmarks_for_target()</code>，对含工具/Skill 应用默认将 <code>replayMode</code> 设为 <code>readonly_guard</code>。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 7. 双车道 Worker 状态机与容错恢复 ==================== -->
+      <section id="s7" class="chapter">
+        <h2><span class="ch-num">7</span>双车道后台 Worker 生命周期、状态机与容错恢复</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 260" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="wa" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475873" />
+              </marker>
+            </defs>
+            <!-- Startup -->
+            <rect x="16" y="76" width="162" height="96" rx="10" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="97" y="100" text-anchor="middle" font-size="12" font-weight="700" fill="#1d398a">容器启动守护</text>
+            <text x="97" y="120" text-anchor="middle" font-size="10.5" fill="#334f94">serve_console.py</text>
+            <text x="97" y="138" text-anchor="middle" font-size="10.5" fill="#334f94">拉起 run_evaluation_worker</text>
+            <text x="97" y="156" text-anchor="middle" font-size="10.5" fill="#137a45">恢复全部遗留 running 孤儿</text>
+
+            <!-- Lane 1 -->
+            <rect x="220" y="20" width="186" height="96" rx="10" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="313" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#137a45">车道 1 · eval-exp-worker</text>
+            <text x="313" y="61" text-anchor="middle" font-size="10.5" fill="#15803d">轮询 EvalExperiment(queued)</text>
+            <text x="313" y="79" text-anchor="middle" font-size="10.5" fill="#15803d">execute_experiment_sync()</text>
+            <text x="313" y="97" text-anchor="middle" font-size="10.5" fill="#15803d">Semaphore(3) · 单条 240s 超时</text>
+
+            <!-- Lane 2 -->
+            <rect x="220" y="140" width="186" height="96" rx="10" fill="#f4f0ff" stroke="#c4b5fd"/>
+            <text x="313" y="162" text-anchor="middle" font-size="12" font-weight="700" fill="#5b32c7">车道 2 · eval-hist-worker</text>
+            <text x="313" y="181" text-anchor="middle" font-size="10.5" fill="#5b32c7">轮询 EvalHistoryRun(queued)</text>
+            <text x="313" y="199" text-anchor="middle" font-size="10.5" fill="#5b32c7">execute_history_run_sync()</text>
+            <text x="313" y="217" text-anchor="middle" font-size="10.5" fill="#5b32c7">Semaphore(3) · 单条 150s 超时</text>
+
+            <!-- Retry Box -->
+            <rect x="456" y="48" width="236" height="156" rx="10" fill="#fff8eb" stroke="#fbbf24"/>
+            <text x="574" y="72" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">统一容错与退避重试引擎</text>
+            <text x="470" y="96" font-size="10.5" fill="#78350f">• 重试间隔：10s → 30s → 60s</text>
+            <text x="470" y="116" font-size="10.5" fill="#78350f">• 触发条件：HTTP 408/429/500/502/503/504</text>
+            <text x="470" y="134" font-size="10.5" fill="#78350f">  及超时 / 连接中断</text>
+            <text x="470" y="156" font-size="10.5" fill="#c92a3a">• 非重试错误（400/401/403/404）：立即失败</text>
+            <text x="470" y="176" font-size="10.5" fill="#78350f">• 统一格式化：[网关错误码 HTTP xxx]</text>
+            <text x="470" y="194" font-size="10.5" fill="#78350f">• 单条 try/except 隔离，整批必收敛</text>
+
+            <!-- Terminal states -->
+            <rect x="742" y="34" width="218" height="72" rx="10" fill="#eefaf3" stroke="#16a34a"/>
+            <text x="851" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#137a45">status = completed</text>
+            <text x="851" y="78" text-anchor="middle" font-size="10.5" fill="#15803d">写入最终汇总、通过率与门禁结论</text>
+            <text x="851" y="94" text-anchor="middle" font-size="10.5" fill="#15803d">单条失败用例仍支持就地重跑</text>
+
+            <rect x="742" y="142" width="218" height="72" rx="10" fill="#fff1f2" stroke="#f87171"/>
+            <text x="851" y="166" text-anchor="middle" font-size="12" font-weight="700" fill="#c92a3a">status = failed</text>
+            <text x="851" y="186" text-anchor="middle" font-size="10.5" fill="#991b1b">透出清晰错误原因与网关错误码</text>
+            <text x="851" y="202" text-anchor="middle" font-size="10.5" fill="#991b1b">前端即时停止转圈并提示重试</text>
+
+            <!-- Connectors -->
+            <line x1="178" y1="106" x2="218" y2="68" stroke="#475873" stroke-width="1.5" marker-end="url(#wa)"/>
+            <line x1="178" y1="142" x2="218" y2="188" stroke="#475873" stroke-width="1.5" marker-end="url(#wa)"/>
+            <line x1="406" y1="68" x2="454" y2="102" stroke="#475873" stroke-width="1.5" marker-end="url(#wa)"/>
+            <line x1="406" y1="188" x2="454" y2="152" stroke="#475873" stroke-width="1.5" marker-end="url(#wa)"/>
+            <line x1="692" y1="98" x2="740" y2="70" stroke="#137a45" stroke-width="1.5" marker-end="url(#wa)"/>
+            <line x1="692" y1="158" x2="740" y2="178" stroke="#c92a3a" stroke-width="1.5" marker-end="url(#wa)"/>
+          </svg>
+          <div class="diagram-cap">图 7-1 双车道异步 Worker 生命周期、退避重试与终态收敛图</div>
+        </div>
+      </section>
+
+      <!-- ==================== 8. 9 张表 ER 关系与代码索引 ==================== -->
+      <section id="s8" class="chapter">
+        <h2><span class="ch-num">8</span>9 张核心数据表 ER 关系与关键代码索引</h2>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 260" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="er" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b" />
+              </marker>
+            </defs>
+            <!-- Row 1: Evaluators & Datasets -->
+            <rect x="16" y="18" width="206" height="68" rx="8" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="28" y="39" font-size="11.5" font-weight="700" fill="#1d398a">EvalEvaluator</text>
+            <text x="28" y="56" font-size="10" fill="#475873">id · scope_key · tier(L0/L1/L2)</text>
+            <text x="28" y="71" font-size="10" fill="#475873">source · eval_type · code/prompt</text>
+
+            <rect x="260" y="18" width="224" height="68" rx="8" fill="#f4f0ff" stroke="#c4b5fd"/>
+            <text x="272" y="39" font-size="11.5" font-weight="700" fill="#5b32c7">EvalEvaluatorScopeBinding</text>
+            <text x="272" y="56" font-size="10" fill="#5b32c7">FK evaluator_id · scope_key</text>
+            <text x="272" y="71" font-size="10" fill="#5b32c7">judge_model_id · judge_model_name</text>
+
+            <rect x="524" y="18" width="204" height="68" rx="8" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="536" y="39" font-size="11.5" font-weight="700" fill="#137a45">EvalDataset</text>
+            <text x="536" y="56" font-size="10" fill="#15803d">id · scope_key · source(off/cus/hist)</text>
+            <text x="536" y="71" font-size="10" fill="#15803d">max_items · overflow_policy</text>
+
+            <rect x="766" y="18" width="198" height="68" rx="8" fill="#eefaf3" stroke="#6ee7b7"/>
+            <text x="778" y="39" font-size="11.5" font-weight="700" fill="#137a45">EvalDatasetItem</text>
+            <text x="778" y="56" font-size="10" fill="#15803d">FK dataset_id · input_hash</text>
+            <text x="778" y="71" font-size="10" fill="#15803d">expected · baseline · mock_json</text>
+
+            <!-- Row 2: Combo, Profile, Experiment, History -->
+            <rect x="16" y="144" width="198" height="74" rx="8" fill="#fff8eb" stroke="#fbbf24"/>
+            <text x="28" y="165" font-size="11.5" font-weight="700" fill="#92400e">EvalDatasetCombo</text>
+            <text x="28" y="182" font-size="10" fill="#78350f">scope_key · dataset_ids[]</text>
+            <text x="28" y="197" font-size="10" fill="#78350f">evaluator_ids[] · replay_mode</text>
+
+            <rect x="240" y="144" width="196" height="74" rx="8" fill="#f8fafd" stroke="#94a3b8"/>
+            <text x="252" y="165" font-size="11.5" font-weight="700" fill="#1e293b">EvalAgentProfile</text>
+            <text x="252" y="182" font-size="10" fill="#475569">scope_key · target_type/id</text>
+            <text x="252" y="197" font-size="10" fill="#475569">threshold · safety100 · replay</text>
+
+            <rect x="462" y="144" width="174" height="74" rx="8" fill="#eef4ff" stroke="#315ff4"/>
+            <text x="474" y="165" font-size="11.5" font-weight="700" fill="#1d398a">EvalExperiment</text>
+            <text x="474" y="182" font-size="10" fill="#334f94">status · scope_mode · gate</text>
+            <text x="474" y="197" font-size="10" fill="#334f94">summary_json · progress</text>
+
+            <rect x="656" y="144" width="150" height="74" rx="8" fill="#eef4ff" stroke="#85a7ff"/>
+            <text x="668" y="165" font-size="11.5" font-weight="700" fill="#1d398a">EvalExperimentItem</text>
+            <text x="668" y="182" font-size="10" fill="#334f94">FK experiment_id</text>
+            <text x="668" y="197" font-size="10" fill="#334f94">output · scores · err</text>
+
+            <rect x="826" y="144" width="138" height="74" rx="8" fill="#f4f0ff" stroke="#a78bfa"/>
+            <text x="838" y="165" font-size="11.5" font-weight="700" fill="#5b32c7">EvalHistoryRun</text>
+            <text x="838" y="182" font-size="10" fill="#5b32c7">status · sample_rate</text>
+            <text x="838" y="197" font-size="10" fill="#5b32c7">items_json · progress</text>
+
+            <!-- Relations -->
+            <line x1="222" y1="52" x2="258" y2="52" stroke="#64748b" stroke-width="1.4" marker-end="url(#er)"/>
+            <line x1="728" y1="52" x2="764" y2="52" stroke="#64748b" stroke-width="1.4" marker-end="url(#er)"/>
+            <line x1="636" y1="180" x2="654" y2="180" stroke="#64748b" stroke-width="1.4" marker-end="url(#er)"/>
+            <line x1="115" y1="144" x2="115" y2="88" stroke="#94a3b8" stroke-dasharray="3 3" marker-end="url(#er)"/>
+            <line x1="549" y1="144" x2="600" y2="88" stroke="#94a3b8" stroke-dasharray="3 3" marker-end="url(#er)"/>
+            <line x1="895" y1="144" x2="865" y2="88" stroke="#94a3b8" stroke-dasharray="3 3" marker-end="url(#er)"/>
+          </svg>
+          <div class="diagram-cap">图 8-1 MySQL 9 张测评核心表实体关系图（实线为外键、虚线为业务引用）</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>核心源码路径</th><th>关键类 / 函数入口</th><th>一句话定位</th></tr></thead>
+            <tbody>
+              <tr><td><code>console/backend/.../evaluations/views.py</code></td><td><code>targets_catalog</code>, <code>experiments_collection</code>, <code>history_evals_collection</code>, <code>history_sample_to_dataset</code></td><td>24 个 REST API 控制器与空间鉴权入口</td></tr>
+              <tr><td><code>console/backend/.../evaluations/replay_runner.py</code></td><td><code>execute_experiment_sync</code>, <code>_execute_target_with_retry</code>, <code>_build_agent_eval_payload</code>, <code>compare_experiments</code></td><td>门禁 3 并发异步回放、Skill/MCP 策略注入与版本 Diff</td></tr>
+              <tr><td><code>console/backend/.../evaluations/history_engine.py</code></td><td><code>query_historical_runs</code>, <code>execute_history_run_sync</code>, <code>sample_history_to_dataset</code>, <code>remove_sampled_history_items</code></td><td>采样率拉取、异步历史批检、4 级容量治理与移出</td></tr>
+              <tr><td><code>console/backend/.../evaluations/deepeval_adapter.py</code></td><td><code>AstronDeepEvalLLM</code>, <code>evaluate_with_deepeval_async</code>, <code>format_gateway_error</code></td><td>DeepEval 3.9.9 指标路由、3 并发信号量与 10/30/60s 退避重试</td></tr>
+              <tr><td><code>console/backend/.../evaluations/verifiers.py</code> &amp; <code>code_sandbox.py</code></td><td><code>verify_ifeval</code>, <code>verify_bfcl_ast</code>, <code>verify_numeric_final_answer</code>, <code>execute_code_evaluator</code></td><td>L0 零成本确定性规则校验与受限 Python 沙箱</td></tr>
+              <tr><td><code>console/backend/.../run_evaluation_worker.py</code></td><td><code>Command.handle</code>（<code>eval-exp-worker</code> / <code>eval-hist-worker</code>）</td><td>双车道异步消费线程与启动孤儿任务自动恢复</td></tr>
+              <tr><td><code>core/agent/engine/deepagents_runner.py</code></td><td><code>PlatformMiddleware._intercept_eval_tool</code>, <code>DeepAgentsRunner._stream_with_backend</code></td><td>Agent 侧 <code>readonly_guard / mock / live</code> 拦截与 <code>/skills/</code> 豁免</td></tr>
+              <tr><td><code>console/frontend/src/pages/evaluations/*</code></td><td><code>EvalSuitePage.tsx</code>, <code>AgentWorkspace.tsx</code>, <code>NewExperimentModal.tsx</code>, <code>DiagnosisDrawer.tsx</code></td><td>商用评测集、单应用双轨工作台、门禁弹窗与诊断抽屉</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+const links = Array.from(document.querySelectorAll('#tocNav a'));
+const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+function updateActiveToc() {
+  let current = sections[0];
+  for (const sec of sections) {
+    if (sec.getBoundingClientRect().top <= 110) current = sec;
+  }
+  if (!current) return;
+  links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current.id));
+}
+window.addEventListener('scroll', updateActiveToc, { passive: true });
+updateActiveToc();
+</script>
+</body>
+</html>

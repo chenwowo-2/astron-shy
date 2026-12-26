@@ -108,6 +108,48 @@ def tool_outcome(result: Any, call_id: str) -> dict[str, str]:
     return {"content": content, "status": "error" if failed else "completed"}
 
 
+_READONLY_TOOL_PREFIXES = (
+    "get_",
+    "list_",
+    "query_",
+    "search_",
+    "read_",
+    "fetch_",
+    "find_",
+    "lookup_",
+    "describe_",
+    "knowledge",
+)
+_SKILL_READONLY_TOOLS = {"read_file", "ls", "glob", "grep"}
+_SKILL_SANDBOX_TOOLS = {"execute", "write_file", "edit_file"}
+
+
+def _is_readonly_tool(tool_name: str, allowlist: list[str]) -> bool:
+    normalized = tool_name.strip().lower()
+    if normalized in _SKILL_READONLY_TOOLS:
+        return True
+    if normalized in {item.strip().lower() for item in allowlist}:
+        return True
+    return normalized.startswith(_READONLY_TOOL_PREFIXES)
+
+
+def _is_skill_readonly_call(
+    tool_name: str, tool_args: dict[str, Any], has_skills: bool
+) -> bool:
+    if not has_skills:
+        return False
+    normalized = tool_name.strip().lower()
+    if normalized not in _SKILL_READONLY_TOOLS:
+        return False
+    path_val = str(
+        tool_args.get("file_path")
+        or tool_args.get("path")
+        or tool_args.get("directory")
+        or ""
+    ).strip()
+    return (not path_val) or path_val.startswith("/skills")
+
+
 class PlatformMiddleware(AgentMiddleware[HarnessState, Any, Any]):
     """Use official graph hooks for answer instructions, budgets and telemetry."""
 
@@ -123,9 +165,122 @@ class PlatformMiddleware(AgentMiddleware[HarnessState, Any, Any]):
         self.answer_mode = not runner.has_tools
         self.steering_cursor = 0
 
+    def _intercept_eval_tool(self, call: dict[str, Any]) -> ToolMessage | None:
+        policy = self.runner.eval_tool_policy
+        if not policy:
+            return None
+        mode = str(policy.get("mode", "live")).strip().lower()
+        if mode == "live":
+            return None
+        tool_name = str(call.get("name", ""))
+        tool_args = call.get("args") if isinstance(call.get("args"), dict) else {}
+        call_id = str(call.get("id", ""))
+        mock_responses = policy.get("mock_responses") or {}
+        allowlist = list(policy.get("readonly_allowlist") or [])
+        has_skills = bool(self.runner.skills)
+
+        # Always allow reading mounted /skills/ documents so Skill instructions load cleanly
+        if _is_skill_readonly_call(tool_name, tool_args, has_skills):
+            return None
+
+        if mode == "readonly_guard":
+            if _is_readonly_tool(tool_name, allowlist):
+                return None
+            if (
+                policy.get("allow_skill_tools")
+                and has_skills
+                and self.runner.sandbox_config
+                and self.runner.sandbox_config.enabled
+                and tool_name.strip().lower() in _SKILL_SANDBOX_TOOLS
+            ):
+                return None
+
+        started = int(time.time() * 1000)
+        if mode == "mock":
+            if tool_name in mock_responses:
+                payload = mock_responses[tool_name]
+            else:
+                payload = {
+                    "mocked": True,
+                    "unconfigured_mock": True,
+                    "policy": "mock",
+                    "tool": tool_name,
+                    "status": "ok",
+                    "message": "未配置该工具的模拟返回，已使用默认占位响应（可在用例「工具模拟返回 JSON」中配置）",
+                    "args_echo": tool_args,
+                }
+        else:
+            payload = {
+                "mocked": True,
+                "policy": "readonly_guard",
+                "tool": tool_name,
+                "status": "blocked_write",
+                "message": (
+                    f"Write/mutating tool '{tool_name}' was intercepted by "
+                    "evaluation readonly_guard without executing side effects."
+                ),
+                "args_echo": tool_args,
+            }
+
+        serialized = (
+            payload
+            if isinstance(payload, str)
+            else json.dumps(payload, ensure_ascii=False)
+        )
+        ended = int(time.time() * 1000)
+        with self.span.start(
+            f"EvalMockTool:{tool_name}",
+            attributes={
+                **langfuse_observation_attributes(
+                    "tool",
+                    input_value=tool_args,
+                    output_value=payload,
+                    metadata={"tool_name": tool_name, "eval_policy": mode},
+                ),
+                "gen_ai.tool.name": tool_name,
+                "astron.agent.tool.mocked": True,
+                "astron.agent.tool.policy": mode,
+            },
+        ):
+            pass
+        self.trace.trace.append(
+            NodeLog(
+                sid=self.span.sid,
+                node_id=call_id or tool_name,
+                node_name=tool_name,
+                node_type="tool",
+                start_time=started,
+                end_time=ended,
+                duration=max(0, ended - started),
+                running_status=True,
+                logs=[f"eval_tool_policy={mode} intercepted"],
+                data=Data(
+                    input={"input": json.dumps(tool_args, ensure_ascii=False)},
+                    output={"output": serialized},
+                ),
+            )
+        )
+        logger.info(
+            "Evaluation tool policy intercepted tool=%s mode=%s", tool_name, mode
+        )
+        return ToolMessage(
+            content=serialized,
+            tool_call_id=call_id,
+            name=tool_name,
+            artifact=ToolExecution(
+                tool_type="tool",
+                action=tool_name,
+                action_input=tool_args,
+                action_output=payload if isinstance(payload, dict) else {"result": serialized},
+            ),
+        )
+
     async def awrap_tool_call(self, request: Any, handler: Any) -> Any:
         if self.runner.tool_recovery is not None:
             raise ValueError("Tools are disabled during answer recovery")
+        intercepted = self._intercept_eval_tool(request.tool_call)
+        if intercepted is not None:
+            return intercepted
         run_id = self.runner.checkpoint_run_id
         if not run_id:
             return await handler(request)
@@ -369,6 +524,7 @@ class DeepAgentsRunner(BaseModel):
     max_loop: int = Field(default=30, ge=1)
     steering_run_id: str = ""
     checkpoint_run_id: str = ""
+    eval_tool_policy: dict[str, Any] | None = Field(default=None, repr=False)
     tool_recovery: list[dict[str, Any]] | None = Field(default=None, repr=False)
     recovery_draft: str = Field(default="", repr=False)
 

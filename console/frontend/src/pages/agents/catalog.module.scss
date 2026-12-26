@@ -179,6 +179,7 @@
 }
 .cardMenus {
   display: flex;
+  align-items: center;
   flex: none;
   gap: 2px;
   margin-left: auto;
@@ -193,6 +194,44 @@
   }
   :global(.anticon-star) {
     color: #5672b2;
+  }
+}
+.evalEntryBtn {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  margin-right: 4px;
+  border-radius: 6px;
+  border: 1px solid #d6e2ff;
+  background: #f2f6ff;
+  color: #3159d9;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+
+  :global(.anticon) {
+    font-size: 12px;
+  }
+
+  &:hover {
+    background: #e6eeff;
+    border-color: #9cb8ff;
+    color: #2145bf;
+  }
+
+  &:active {
+    background: #dbe6ff;
   }
 }
 .description {

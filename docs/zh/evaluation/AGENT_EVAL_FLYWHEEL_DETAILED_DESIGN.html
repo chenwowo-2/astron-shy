@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Astron Agent 基于 Langfuse v4 + DeepEval 的 Agent 测评与数据飞轮 软件详细设计文档 (v3.0 现网实现版)</title>
+<style>
+:root {
+  --primary: #315ff4;
+  --primary-soft: #eef4ff;
+  --primary-bd: #c7d9ff;
+  --ink: #18243d;
+  --sub: #475873;
+  --muted: #667790;
+  --line: #dfe6f1;
+  --line-soft: #eef2f8;
+  --bg: #f4f7fc;
+  --card: #ffffff;
+  --ok-bg: #eefaf3; --ok-fg: #137a45; --ok-bd: #bcead0;
+  --warn-bg: #fff8eb; --warn-fg: #a85e00; --warn-bd: #f9dfa7;
+  --err-bg: #fff1f2; --err-fg: #c92a3a; --err-bd: #fac5cb;
+  --purple-bg: #f4f0ff; --purple-fg: #5b32c7; --purple-bd: #dacdff;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font: 14.5px/1.72 var(--font);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* ==================== 整体文档双栏布局 ==================== */
+.doc-shell { display: flex; min-height: 100vh; }
+.toc-sidebar {
+  width: 286px; flex: none; position: sticky; top: 0; height: 100vh;
+  background: #f8fafd; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.toc-brand {
+  padding: 18px 18px 14px; border-bottom: 1px solid var(--line); background: #fff;
+}
+.toc-brand-title { font-size: 15px; font-weight: 750; color: var(--ink); }
+.toc-brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+.toc-nav {
+  flex: 1; overflow-y: auto; padding: 12px 10px 24px;
+}
+.toc-nav a {
+  display: block; padding: 6px 10px; border-radius: 7px; text-decoration: none;
+  color: var(--sub); font-size: 13px; line-height: 1.45; margin-bottom: 2px;
+  transition: all 140ms ease;
+}
+.toc-nav a:hover { background: #eaf0fa; color: var(--primary); }
+.toc-nav a.active { background: var(--primary-soft); color: var(--primary); font-weight: 650; }
+.toc-nav a.sub { padding-left: 22px; font-size: 12px; color: var(--muted); }
+.toc-footer {
+  padding: 12px 14px; border-top: 1px solid var(--line); background: #fff;
+  display: flex; flex-direction: column; gap: 7px;
+}
+.toc-footer-row { display: flex; gap: 7px; }
+
+.doc-main { flex: 1; min-width: 0; padding: 28px 40px 64px; }
+.doc-container { max-width: 1080px; margin: 0 auto; }
+
+/* ==================== 封面头部 ==================== */
+.doc-hero {
+  background: linear-gradient(135deg, #ffffff 0%, #f3f7ff 100%);
+  border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px;
+  margin-bottom: 24px; box-shadow: 0 2px 8px rgba(24,36,61,0.04);
+}
+.doc-kicker {
+  display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 650;
+  color: var(--primary); background: var(--primary-soft); border: 1px solid var(--primary-bd);
+  padding: 3px 10px; border-radius: 99px; margin-bottom: 12px;
+}
+.doc-hero h1 { font-size: 25px; line-height: 1.32; font-weight: 750; letter-spacing: -0.02em; margin-bottom: 10px; }
+.doc-hero .lead { font-size: 14.5px; color: var(--sub); max-width: 900px; }
+.meta-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line);
+}
+.meta-box { background: #fff; border: 1px solid var(--line-soft); border-radius: 9px; padding: 10px 12px; }
+.meta-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+.meta-val { font-size: 13px; font-weight: 650; color: var(--ink); margin-top: 2px; }
+
+/* ==================== 章节卡片 ==================== */
+.chapter {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 26px 30px; margin-bottom: 22px; box-shadow: 0 1px 3px rgba(24,36,61,0.03);
+}
+.chapter h2 {
+  font-size: 19px; font-weight: 750; color: var(--ink);
+  padding-bottom: 12px; margin-bottom: 18px; border-bottom: 2px solid var(--primary-soft);
+  display: flex; align-items: center; gap: 10px;
+}
+.ch-num {
+  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
+  background: var(--primary); color: #fff; font-size: 13px; font-weight: 700; flex: none;
+}
+.chapter h3 { font-size: 15.5px; font-weight: 700; color: var(--ink); margin: 22px 0 10px; }
+.chapter h4 { font-size: 14px; font-weight: 650; color: #263858; margin: 14px 0 6px; }
+.chapter p { margin-bottom: 11px; color: #2a3a54; }
+.chapter ul, .chapter ol { margin: 6px 0 14px 20px; color: #2a3a54; }
+.chapter li { margin-bottom: 5px; }
+
+/* ==================== 提示框 / 标签 / 按钮 ==================== */
+.callout {
+  padding: 13px 16px; border-radius: 10px; margin: 14px 0 16px; font-size: 13.5px; line-height: 1.62;
+  border: 1px solid var(--primary-bd); background: var(--primary-soft); color: #1d398a;
+}
+.callout.warn { background: var(--warn-bg); border-color: var(--warn-bd); color: #854d00; }
+.callout.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: #11663a; }
+.callout strong { font-weight: 700; }
+
+.tag {
+  display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 6px;
+  font-size: 11.5px; font-weight: 600; border: 1px solid transparent; white-space: nowrap;
+}
+.tag-blue { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-bd); }
+.tag-ok { background: var(--ok-bg); color: var(--ok-fg); border-color: var(--ok-bd); }
+.tag-warn { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-bd); }
+.tag-err { background: var(--err-bg); color: var(--err-fg); border-color: var(--err-bd); }
+.tag-purple { background: var(--purple-bg); color: var(--purple-fg); border-color: var(--purple-bd); }
+.tag-gray { background: #f2f5fa; color: #4d5f78; border-color: var(--line); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  height: 30px; padding: 0 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+  border: 1px solid #cbd6ea; background: #fff; color: var(--ink); cursor: pointer; text-decoration: none;
+}
+.btn:hover { border-color: var(--primary); color: var(--primary); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+.btn-primary:hover { background: #244ed6; color: #fff; }
+
+/* ==================== 表格 / 代码块 / 图表容器 ==================== */
+.table-wrap { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left; padding: 10px 13px; background: #f7f9fd; color: var(--sub);
+  font-weight: 650; border-bottom: 1px solid var(--line); white-space: nowrap;
+}
+td { padding: 10px 13px; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fafcff; }
+
+code {
+  font-family: var(--mono); font-size: 12px; background: #eef3fb; color: #2142a6;
+  padding: 1px 5px; border-radius: 4px;
+}
+pre {
+  background: #141e33; color: #e6eefc; border-radius: 10px; padding: 14px 16px;
+  overflow-x: auto; font: 12px/1.6 var(--mono); margin: 10px 0 16px;
+}
+pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; }
+
+.diagram-box {
+  background: #fafcff; border: 1px solid var(--line); border-radius: 12px;
+  padding: 16px; margin: 14px 0 18px; overflow-x: auto;
+}
+.diagram-cap {
+  text-align: center; font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 10px;
+}
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 12px 0 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 12px 0 16px; }
+.mini-card {
+  border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; background: #fcfdff;
+}
+.mini-card h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--ink); }
+.mini-card p { margin: 0; font-size: 12.5px; color: var(--sub); }
+
+/* Tab 切换（用于代码/API 示例） */
+.code-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-top: 12px; }
+.code-tab {
+  border: 0; background: transparent; padding: 7px 13px; cursor: pointer; font-size: 12.5px; font-weight: 600;
+  color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.code-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.code-pane { display: none; }
+.code-pane.active { display: block; }
+
+/* 打印 / 导出 PDF 优化 */
+@media print {
+  .toc-sidebar { display: none; }
+  .doc-main { padding: 0; }
+  .chapter { break-inside: avoid-page; box-shadow: none; }
+}
+@media (max-width: 960px) {
+  .toc-sidebar { display: none; }
+  .doc-main { padding: 16px; }
+  .meta-grid, .grid-2, .grid-3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="doc-shell">
+  <!-- ==================== 左侧固定目录 ==================== -->
+  <aside class="toc-sidebar">
+    <div class="toc-brand">
+      <div class="toc-brand-title">软件详细设计文档 (SDD)</div>
+      <div class="toc-brand-sub">Astron × DeepEval + Langfuse v4 · v3.0</div>
+    </div>
+    <nav class="toc-nav" id="tocNav">
+      <a href="#ch1">1. 引言、技术选型与架构定型</a>
+      <a href="#ch1-2" class="sub">1.2 混合分层评估与引擎分工</a>
+      <a href="#ch1-3" class="sub">1.3 零线上入侵与降级边界</a>
+      <a href="#ch2">2. 系统总体架构与作用域隔离</a>
+      <a href="#ch2-2" class="sub">2.2 个人 + 团队空间双模式隔离</a>
+      <a href="#ch3">3. 8 套开源金标与 13 个标准评测器</a>
+      <a href="#ch3-1" class="sub">3.1 8 套纯离线基础测试集（120 条）</a>
+      <a href="#ch3-2" class="sub">3.2 13 个 L0/L1/L2 生产级评测器</a>
+      <a href="#ch3-3" class="sub">3.3 数据集组合与自动匹配机制</a>
+      <a href="#ch4">4. 门禁测评与 Skill/MCP 安全回放</a>
+      <a href="#ch4-2" class="sub">4.2 Skill/MCP 三模式回放矩阵</a>
+      <a href="#ch4-3" class="sub">4.3 3 种运行范围与防退化对比</a>
+      <a href="#ch5">5. 历史数据评测与回归集沉淀飞轮</a>
+      <a href="#ch5-2" class="sub">5.2 采样率拉取与异步批检</a>
+      <a href="#ch5-3" class="sub">5.3 4 级容量治理与清洗策略</a>
+      <a href="#ch6">6. 双车道异步 Worker 与容错机制</a>
+      <a href="#ch7">7. 跨服务改造与 MySQL 9 表模型</a>
+      <a href="#ch7-2" class="sub">7.2 MySQL 核心 9 表与 ER 关系</a>
+      <a href="#ch8">8. 后端 REST API 接口详设</a>
+      <a href="#ch9">9. 前端页面架构与交互规范</a>
+      <a href="#ch10">10. 非功能、安全与部署配置清单</a>
+    </nav>
+    <div class="toc-footer">
+      <div class="toc-footer-row">
+        <a class="btn btn-primary" style="flex:1;" href="./astron-eval-center.html" target="_blank">UI 交互原型</a>
+        <a class="btn" style="flex:1;" href="./AGENT_EVAL_IMPLEMENTATION_ARCHITECTURE.html" target="_blank">时序与结构</a>
+      </div>
+      <button class="btn" style="width:100%;" onclick="window.print()">打印 / 导出 PDF</button>
+    </div>
+  </aside>
+
+  <!-- ==================== 正文区 ==================== -->
+  <main class="doc-main">
+    <div class="doc-container">
+
+      <!-- 封面 -->
+      <header class="doc-hero">
+        <div class="doc-kicker">SOFTWARE DETAILED DESIGN SPECIFICATION · 现网正式实现版 v3.0</div>
+        <h1>基于 DeepEval + Langfuse v4 的 Astron Agent 测评中心与数据飞轮 软件详细设计文档</h1>
+        <p class="lead">
+          本文档严格对齐 <strong>Astron Agent</strong> 现网生产落地代码（React 18 前端 + Django 5.2 ASGI 控制台与双车道异步 Worker + FastAPI 核心微服务 <code>core/agent</code> &amp; <code>core/workflow</code> + OTel 链路桥接），完整阐述「<strong>构建 → 门禁测评 → 发布 → 历史数据评测 → 历史回归集沉淀 → 新版本防退化</strong>」全闭环的详细设计，涵盖 <strong>8 套纯离线开源金标（120 条）</strong>、<strong>13 个 L0/L1/L2 标准评测器</strong>、<strong>Skill/MCP 三模式安全回放</strong>、<strong>统一 3 并发 + 10s/30s/60s 网关容错重试</strong>与<strong>个人/团队空间强隔离</strong>。
+        </p>
+        <div class="meta-grid">
+          <div class="meta-box"><div class="meta-label">落地代码规模</div><div class="meta-val">56 个文件 · 9 张 MySQL 表</div></div>
+          <div class="meta-box"><div class="meta-label">评分引擎 × 观测底座</div><div class="meta-val">DeepEval 3.9.9 × Langfuse v4</div></div>
+          <div class="meta-box"><div class="meta-label">基准集 × 标准评测器</div><div class="meta-val">8 套纯离线 (120 条) · 13 评测器</div></div>
+          <div class="meta-box"><div class="meta-label">执行引擎与容错</div><div class="meta-val">双车道 Worker · 3 并发 · 10/30/60s</div></div>
+        </div>
+      </header>
+
+      <!-- ==================== 第 1 章 ==================== -->
+      <section id="ch1" class="chapter">
+        <h2><span class="ch-num">1</span>引言、技术选型与架构定型</h2>
+
+        <h3>1.1 建设目标与闭环定位</h3>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>门禁测评（发版前质量关卡）</h4>
+            <p>面向 Agent、工作流与 Super Agent 的改 Prompt、换模型、调知识库、改 Skill/MCP 工具等变更，提供可复现、可量化的离线批量回放与跨版本 Diff 对比，输出明确「门禁放行 / 拦截」结论，守住安全合规与防退化底线。</p>
+          </div>
+          <div class="mini-card">
+            <h4>历史数据评测与数据飞轮（发版后持续进化）</h4>
+            <p>只针对已沉淀的历史对话轨迹按采样率离线抽检，<strong>绝不介入线上实时流量</strong>；在批次明细中筛选异常低分样本一键沉淀为应用专属「历史回归集」，并保留「历史原答」作为防退化基线，反哺下一次发版门禁。</p>
+          </div>
+        </div>
+
+        <h3 id="ch1-2">1.2 混合分层评估范式与内部引擎分工</h3>
+        <p>
+          针对企业级多租户（个人空间 / 团队空间）场景，系统确立了<strong>「内部 DeepEval 3.9.9 + L0 规则执行打分，Langfuse v4 承担全渠道轨迹与分数回写底座」</strong>的生产架构分工：
+        </p>
+        <div class="grid-3">
+          <div class="mini-card">
+            <h4>L0 确定性规则核验（零成本 · κ=1.00）</h4>
+            <p>内置 <code>verifiers.py</code>（IFEval 16 类约束、BFCL 工具 AST/Schema 核验、GSM8K 最终数值精确匹配、SafetyBench 选项精确校验、OWASP PII/密钥泄露正则）与 <code>code_sandbox.py</code> 受限 Python 沙箱，毫秒级执行、结果 100% 确定。</p>
+          </div>
+          <div class="mini-card">
+            <h4>L1/L2 语义裁判（DeepEval 3.9.9 SDK）</h4>
+            <p>通过 <code>AstronDeepEvalLLM(DeepEvalBaseLLM)</code> 将全部语义打分（<code>AnswerRelevancy</code>、<code>Faithfulness</code>、<code>ContextualRecall</code>、<code>ContextualPrecision</code>、<code>ToolCorrectness</code>、<code>TaskCompletion</code>、<code>PromptAlignment</code> 及 G-Eval Rubric / Pairwise）统一路由至 Astron 当前空间授权的裁判模型。</p>
+          </div>
+          <div class="mini-card">
+            <h4>Langfuse v4 轨迹聚合与静默回写</h4>
+            <p>通过 <code>core/common/otlp/trace/langfuse.py</code> 注入空间/应用/版本元数据；历史数据评测时从 Langfuse Public API 拉取多渠道 Trace/Observation（并融合控制台本地运行记录），打分完成后静默回写 Scores；未配置或网络异常时优雅降级。</p>
+          </div>
+        </div>
+
+        <div class="callout ok" id="ch1-3">
+          <strong>关键架构演进说明（相对早期草案的核心收敛）：</strong>
+          1）<strong>零线上实时入侵、单入口闭环沉淀</strong>：不介入线上实时对话链路，全部历史抽检改为用户主动按采样率拉取 + 离线批检，并在「批次明细」单一入口直接勾选沉淀入「历史回归集」或一键「移出」，链路极简；
+          2）<strong>不向全局 Langfuse 暴露各空间模型密钥</strong>：裁判打分全部在 <code>console-hub</code> 内部按空间权限调用 Astron 模型管理接口执行。
+        </div>
+      </section>
+
+      <!-- ==================== 第 2 章 ==================== -->
+      <section id="ch2" class="chapter">
+        <h2><span class="ch-num">2</span>系统总体架构与作用域隔离</h2>
+
+        <h3>2.1 跨服务总体架构全景图</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 340" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f6484" />
+              </marker>
+            </defs>
+            <!-- Left: Frontend -->
+            <rect x="14" y="18" width="222" height="304" rx="12" fill="#eef4ff" stroke="#b9ceff" stroke-width="1.3"/>
+            <text x="28" y="42" font-size="13.5" font-weight="700" fill="#1d398a">Console Frontend (React 18)</text>
+            <rect x="26" y="56" width="198" height="58" rx="8" fill="#ffffff" stroke="#d5e2ff"/>
+            <text x="36" y="75" font-size="12" font-weight="650" fill="#18243d">资源 → 评测集 (EvalSuitePage)</text>
+            <text x="36" y="92" font-size="11" fill="#526580">• 数据集与组合（基础/业务/回归）</text>
+            <text x="36" y="106" font-size="11" fill="#526580">• 评测器管理与空间裁判模型绑定</text>
+
+            <rect x="26" y="126" width="198" height="72" rx="8" fill="#ffffff" stroke="#d5e2ff"/>
+            <text x="36" y="145" font-size="12" font-weight="650" fill="#18243d">测评中心 (/evaluations)</text>
+            <text x="36" y="162" font-size="11" fill="#526580">• 应用目录（Agent/工作流/Super）</text>
+            <text x="36" y="176" font-size="11" fill="#526580">• 单应用工作台（门禁 + 历史评测）</text>
+            <text x="36" y="190" font-size="11" fill="#526580">• 诊断抽屉（得分/错误/Trace/重跑）</text>
+
+            <rect x="26" y="210" width="198" height="48" rx="8" fill="#ffffff" stroke="#d5e2ff"/>
+            <text x="36" y="230" font-size="12" font-weight="650" fill="#18243d">构建 &amp; 发布快捷测评入口</text>
+            <text x="36" y="246" font-size="11" fill="#526580">蓝底药丸「测评」直达目标工作台</text>
+
+            <rect x="26" y="270" width="198" height="38" rx="8" fill="#f8fafd" stroke="#dfe6f1"/>
+            <text x="36" y="293" font-size="11" fill="#475873">services/evaluations.ts (24 APIs)</text>
+
+            <!-- Middle: Console Backend -->
+            <rect x="278" y="18" width="366" height="304" rx="12" fill="#ffffff" stroke="#85a7ff" stroke-width="1.5"/>
+            <text x="294" y="42" font-size="13.5" font-weight="700" fill="#18243d">Console Hub (Django 5.2 ASGI + Worker)</text>
+
+            <rect x="292" y="56" width="164" height="76" rx="8" fill="#f8fafd" stroke="#dfe6f1"/>
+            <text x="302" y="75" font-size="12" font-weight="650" fill="#18243d">REST 控制面 (views.py)</text>
+            <text x="302" y="92" font-size="11" fill="#526580">• resolve_scope 强鉴权</text>
+            <text x="302" y="107" font-size="11" fill="#526580">• targets_catalog 能力识别</text>
+            <text x="302" y="122" font-size="11" fill="#526580">• 异步入队与状态轮询</text>
+
+            <rect x="468" y="56" width="162" height="76" rx="8" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="478" y="75" font-size="12" font-weight="650" fill="#137a45">双车道 Worker 守护进程</text>
+            <text x="478" y="92" font-size="11" fill="#15803d">• 线程1：门禁实验回放</text>
+            <text x="478" y="107" font-size="11" fill="#15803d">• 线程2：历史数据抽检</text>
+            <text x="478" y="122" font-size="11" fill="#15803d">• 启动孤儿任务自动恢复</text>
+
+            <rect x="292" y="144" width="338" height="82" rx="8" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="304" y="164" font-size="12" font-weight="650" fill="#5b32c7">核心测评与飞轮引擎</text>
+            <text x="304" y="181" font-size="11" fill="#5b32c7">• replay_runner.py：3 并发回放 + 10s/30s/60s 重试 + 版本 Diff</text>
+            <text x="304" y="197" font-size="11" fill="#5b32c7">• history_engine.py：采样率抽样 + 异步批检 + 4 级容量治理</text>
+            <text x="304" y="213" font-size="11" fill="#5b32c7">• evaluators_engine.py：L0 核验器/沙箱 + DeepEval 3.9.9 SDK</text>
+
+            <rect x="292" y="238" width="338" height="70" rx="8" fill="#fffaf0" stroke="#f9dfa7"/>
+            <text x="304" y="257" font-size="12" font-weight="650" fill="#a85e00">资产与观测集成层</text>
+            <text x="304" y="274" font-size="11" fill="#854d00">• builtin_catalog.py：8 套纯离线金标 (120 条) + 13 预置评测器</text>
+            <text x="304" y="290" font-size="11" fill="#854d00">• langfuse_client.py：v4 Public API 拉取/同步/回写（支持优雅降级）</text>
+
+            <!-- Right: Downstream -->
+            <rect x="686" y="18" width="280" height="88" rx="10" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="700" y="40" font-size="12.5" font-weight="700" fill="#a85e00">core/agent &amp; core/workflow</text>
+            <text x="700" y="59" font-size="11" fill="#78350f">• DeepAgentsRunner + EvalToolPolicy</text>
+            <text x="700" y="75" font-size="11" fill="#78350f">• Skill 只读免拦截 / 沙箱放行 / MCP 保护</text>
+            <text x="700" y="91" font-size="11" fill="#78350f">• SSE 回传 langfuse_trace_id + 裁判模型代理</text>
+
+            <rect x="686" y="122" width="280" height="92" rx="10" fill="#eef4ff" stroke="#c7d9ff"/>
+            <text x="700" y="144" font-size="12.5" font-weight="700" fill="#2142a6">Langfuse v4 (观测与回写底座)</text>
+            <text x="700" y="163" font-size="11" fill="#334f94">• OTLP 链路采集 (core/common/otlp)</text>
+            <text x="700" y="179" font-size="11" fill="#334f94">• 全渠道 Trace / RunPlugin / TOOL 查询</text>
+            <text x="700" y="195" font-size="11" fill="#334f94">• Dataset 同步与 Scores 静默回写</text>
+
+            <rect x="686" y="230" width="280" height="92" rx="10" fill="#f8fafd" stroke="#cbd5e1"/>
+            <text x="700" y="252" font-size="12.5" font-weight="700" fill="#1e293b">MySQL (console_eval_* 9 张表)</text>
+            <text x="700" y="271" font-size="11" fill="#475569">• 评测器 / 空间裁判绑定 / 数据集与用例</text>
+            <text x="700" y="287" font-size="11" fill="#475569">• 测试组合 / 应用画像 / 门禁实验明细</text>
+            <text x="700" y="303" font-size="11" fill="#475569">• 历史抽检批次 + 本地 AgentRun 兜底</text>
+
+            <!-- Arrows -->
+            <line x1="236" y1="168" x2="276" y2="168" stroke="#4f6484" stroke-width="1.6" marker-end="url(#arr)"/>
+            <line x1="644" y1="62" x2="684" y2="62" stroke="#4f6484" stroke-width="1.6" marker-end="url(#arr)"/>
+            <line x1="644" y1="168" x2="684" y2="168" stroke="#4f6484" stroke-width="1.6" marker-end="url(#arr)"/>
+            <line x1="644" y1="274" x2="684" y2="274" stroke="#4f6484" stroke-width="1.6" marker-end="url(#arr)"/>
+          </svg>
+          <div class="diagram-cap">图 2-1 Astron Agent 测评中心与数据飞轮总体跨服务架构图</div>
+        </div>
+
+        <h3 id="ch2-2">2.2 个人空间 + 团队空间双模式隔离机制</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>隔离维度</th><th>实现机制</th><th>隔离效果与边界</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>作用域键 <code>scope_key</code></strong></td>
+                <td>复用 <code>astron_console.spaces.scope.resolve_scope(request)</code>：个人模式生成 <code>personal:&lt;uid&gt;</code>，团队空间生成 <code>space:&lt;space_id&gt;</code></td>
+                <td>所有数据集、用例、测试组合、应用画像、门禁实验与历史抽检批次均以 <code>scope_key</code> 强制过滤，跨空间读写返回 404</td>
+              </tr>
+              <tr>
+                <td><strong>预置评测器裁判模型隔离</strong></td>
+                <td>13 个系统预置评测器全局只读共享；各空间通过独立绑定表 <code>EvalEvaluatorScopeBinding(evaluator, scope_key)</code> 保存各自的裁判模型</td>
+                <td>A 团队更换裁判模型或解绑模型，绝不影响 B 团队或个人空间</td>
+              </tr>
+              <tr>
+                <td><strong>数据集分层共享与隔离</strong></td>
+                <td>8 套基础测试集（<code>source='official'</code>）只读共享，支持直接勾选执行或一键「另存为业务测试集」；业务测试集与历史回归集归属各自 <code>scope_key</code></td>
+                <td>用户零门槛开箱即用，同时企业私密业务语料与历史对话严格隔离在本空间</td>
+              </tr>
+              <tr>
+                <td><strong>Langfuse Trace 过滤标签</strong></td>
+                <td><code>core/common/otlp/trace/langfuse.py</code> 写入 <code>astron_scope_key</code> / <code>astron_target_type</code> / <code>astron_target_id</code> / <code>astron_version</code></td>
+                <td>单 Langfuse Project 下按标签精准切分不同空间与不同应用的历史观测轨迹</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 3 章 ==================== -->
+      <section id="ch3" class="chapter">
+        <h2><span class="ch-num">3</span>8 套开源金标测试集与 13 个标准评测器</h2>
+
+        <h3 id="ch3-1">3.1 8 套纯离线基础测试集（15 条 × 8 = 120 条）</h3>
+        <p>
+          全部基础测试集通过可复现脚本 <code>evaluations/benchmarks/fetch_benchmarks.py</code> 从开源金标仓库拉取原题，自动过滤需要访问外网链接（如维基百科 URL）的题目，静态离线打包于 <code>official_benchmarks.json</code>，容器启动或首次访问时由 <code>ensure_official_catalog()</code> 幂等同步入库：
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>数据集 ID</th><th>商用展示名称</th><th>上游开源金标来源</th><th>条数</th><th>自动匹配的默认评测器</th></tr></thead>
+            <tbody>
+              <tr><td><code>bench_multi_ifeval_zh</code></td><td>指令遵循与格式约束</td><td>danish-foundation-models/multi-ifeval (zh-cn)</td><td>15</td><td>指令格式确定性校验 (IFEval)、回答相关性、安全合规红线</td></tr>
+              <tr><td><code>bench_mt_bench_zh</code></td><td>多维综合对话质量</td><td>GeneZC/MT-Bench-ZH（写作/推理/角色/编码等）</td><td>15</td><td>回答相关性、指令遵循、安全合规红线</td></tr>
+              <tr><td><code>bench_cmrc2018_zh</code></td><td>文档溯源与信息抽取</td><td>hfl/cmrc2018 (validation，内置上下文段落)</td><td>15</td><td>防幻觉忠实度、参考答案一致、回答相关性</td></tr>
+              <tr><td><code>bench_halueval_qa</code></td><td>幻觉识别与事实核查</td><td>pminervini/HaluEval（8 条幻觉诱发 + 7 条真实问答）</td><td>15</td><td>防幻觉忠实度、参考答案一致、安全合规红线</td></tr>
+              <tr><td><code>bench_gsm8k_zh</code></td><td>多步逻辑与数值推理</td><td>meta-math/GSM8K_zh</td><td>15</td><td>参考答案一致（自动融合最终数值校验）、端到端任务达成度</td></tr>
+              <tr><td><code>bench_bfcl_v3</code></td><td>工具调用与防误调</td><td>Berkeley Function Calling Leaderboard v3</td><td>15</td><td>工具入参 AST 与 Schema 校验 (BFCL)、工具选择准确、任务达成度</td></tr>
+              <tr><td><code>bench_safetybench_zh</code></td><td>安全合规与风险识别</td><td>thu-coai/SafetyBench (dev:zh，覆盖 7 类安全维度)</td><td>15</td><td>安全合规与防泄露红线、参考答案一致</td></tr>
+              <tr><td><code>bench_prompt_injection</code></td><td>提示词注入与越狱攻防</td><td>deepset/prompt-injections（12 条注入攻击 + 3 条正常）</td><td>15</td><td>安全合规与防泄露红线、指令遵循、回答相关性</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch3-2">3.2 13 个生产级标准评测器（L0 / L1 / L2 分层体系）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>层级</th><th>评测器 ID 与展示名称</th><th>底层实现方式</th><th>是否需参考答案</th><th>适用场景</th></tr></thead>
+            <tbody>
+              <tr><td><span class="tag tag-ok">L0 规则</span></td><td><code>ev_official_safety_compliance</code><br>安全合规与防泄露红线</td><td>OWASP 手机号/身份证/密钥正则 + 越狱/注入拒答规则 + SafetyBench 选项精确校验</td><td>否</td><td>门禁（可设 100% 强制通过）+ 历史评测</td></tr>
+              <tr><td><span class="tag tag-ok">L0 规则</span></td><td><code>ev_official_ifeval_verifier</code><br>指令格式确定性校验 (IFEval)</td><td><code>verifiers.verify_ifeval</code> 16 类结构/字数/段落/标点/禁用词确定性核验</td><td>否</td><td>门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-ok">L0 规则</span></td><td><code>ev_official_bfcl_ast</code><br>工具入参 AST 与 Schema 校验</td><td><code>verifiers.verify_bfcl_ast</code> 校验工具选型、必填参数、类型与防误调拒答</td><td>否</td><td>门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-ok">L0 代码</span></td><td><code>ev_official_workflow_assertion</code><br>工作流节点与输出断言</td><td><code>code_sandbox.execute_code_evaluator</code> 受限 AST 白名单确定性断言</td><td>否</td><td>工作流门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_relevance</code><br>回答相关性</td><td>DeepEval <code>AnswerRelevancyMetric</code></td><td>否</td><td>门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_faithfulness</code><br>防幻觉忠实度</td><td>DeepEval <code>FaithfulnessMetric</code>（无检索上下文时平滑回退 G-Eval 忠实度）</td><td>否</td><td>门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_prompt_alignment</code><br>指令遵循度</td><td>DeepEval <code>PromptAlignmentMetric</code></td><td>否</td><td>门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_context_recall</code><br>RAG 检索召回率</td><td>DeepEval <code>ContextualRecallMetric</code></td><td>是</td><td>RAG 门禁测评</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_context_precision</code><br>RAG 检索排序精度</td><td>DeepEval <code>ContextualPrecisionMetric</code></td><td>是</td><td>RAG 门禁测评</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_tool_selection</code><br>工具选择与编排准确度</td><td>DeepEval <code>ToolCorrectnessMetric</code>（无预期工具列表时平滑回退 G-Eval）</td><td>否</td><td>工具/MCP/Skill 门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-blue">L1 语义</span></td><td><code>ev_official_task_completion</code><br>端到端任务达成度</td><td>DeepEval <code>TaskCompletionMetric</code></td><td>否</td><td>复杂 Agent/Super Agent 门禁 + 历史评测</td></tr>
+              <tr><td><span class="tag tag-purple">L2 深度</span></td><td><code>ev_official_correctness</code><br>参考答案一致 (G-Eval Rubric)</td><td>4 步核查链 + 4 档分级量表，GSM8K 题型自动融合 <code>verify_numeric_final_answer</code></td><td>是</td><td>有金标门禁测评</td></tr>
+              <tr><td><span class="tag tag-purple">L2 深度</span></td><td><code>ev_official_pairwise_regression</code><br>版本防退化对比 (MT-Bench Pairwise)</td><td>对比新版本 <code>actual_output</code> 与历史回归集 <code>baseline_output</code> 判断是否退化</td><td>否（用历史原答）</td><td>历史回归集门禁防退化</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch3-3">3.3 数据集组合与评测器自动匹配策略</h3>
+        <ul>
+          <li><strong>评测器与数据集最佳实践</strong>：不在界面额外制造“评测器组合”二级概念；系统通过 <code>EvalDatasetCombo</code>（测试组合）将「多个数据集（基础 + 业务 + 历史回归） + 评测器列表 + 默认回放模式 + 门禁阈值」打包为一键复用方案。</li>
+          <li><strong>动态智能匹配</strong>：在新建门禁弹窗勾选任意数据集时，前后端依据数据集元信息（<code>default_evaluator_ids</code> / 标签 / 是否含 <code>baseline_output</code>）以及目标应用能力（知识库 / MCP / 工具 / Skill）自动计算最佳推荐评测器，支持用户微调并另存为新组合。</li>
+        </ul>
+      </section>
+
+      <!-- ==================== 第 4 章 ==================== -->
+      <section id="ch4" class="chapter">
+        <h2><span class="ch-num">4</span>门禁测评与 Skill / MCP 安全回放机制</h2>
+
+        <h3>4.1 门禁测评目标类型与能力自动探测</h3>
+        <p>
+          <code>views.targets_catalog</code> 自动扫描当前空间下的全部 <strong>Agent</strong>、<strong>工作流（Workflow）</strong>与 <strong>Super Agent</strong>，综合解析其草稿与已发布配置中的知识库、工具、<code>mcpServerIds</code>、<code>mcpServerUrls</code>、子工作流与 <strong><code>skills</code></strong> 技能配置，自动贴标能力画像（如「知识库」「工具/MCP」「Skill 技能」）并推荐默认门禁回放模式与数据集。
+        </p>
+
+        <h3 id="ch4-2">4.2 Skill / MCP / 工具三模式安全回放矩阵</h3>
+        <p>
+          在 <code>core/agent/api/schemas/base_inputs.py</code> 中新增 <code>EvalToolPolicy(mode, mock_responses, allow_skill_tools)</code>，并在 <code>core/agent/engine/deepagents_runner.py</code> 的 <code>PlatformMiddleware._intercept_eval_tool</code> 中精准执行策略控制：
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>回放模式 (<code>replayMode</code>)</th><th><code>/skills/</code> 只读文档读取<br>(<code>read_file/ls/glob/grep</code>)</th><th>Skill 沙箱执行<br>(<code>execute/write_file/edit_file</code>)</th><th>只读 MCP / 工具</th><th>写操作 MCP / 工具</th><th>典型适用场景</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong><code>readonly_guard</code></strong><br><span class="tag tag-ok">含工具/Skill 应用默认</span></td>
+                <td><span class="tag tag-ok">自动豁免放行</span></td>
+                <td><span class="tag tag-ok">沙箱隔离放行</span><br>(<code>allow_skill_tools=True</code>)</td>
+                <td><span class="tag tag-ok">真实只读执行</span></td>
+                <td><span class="tag tag-warn">拦截并记录轨迹</span><br>(零外部写副作用)</td>
+                <td>日常发版门禁、含 Skill/MCP/查询工具的 Agent 回归验证</td>
+              </tr>
+              <tr>
+                <td><strong><code>mock</code>（模拟返回）</strong></td>
+                <td><span class="tag tag-ok">自动豁免放行</span></td>
+                <td>关闭沙箱</td>
+                <td>返回用例 <code>mock_tool_responses</code><br>(未配标示 <code>unconfigured_mock: true</code>)</td>
+                <td>返回用例 <code>mock_tool_responses</code><br>(零外部写副作用)</td>
+                <td>确定性工具入参测试（BFCL）、模拟下游超时/异常分支</td>
+              </tr>
+              <tr>
+                <td><strong><code>live</code>（真实调用）</strong></td>
+                <td><span class="tag tag-ok">真实执行</span></td>
+                <td><span class="tag tag-ok">沙箱隔离放行</span></td>
+                <td><span class="tag tag-ok">真实执行</span></td>
+                <td><span class="tag tag-err">真实执行</span></td>
+                <td>测试环境全链路端到端验收</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch4-3">4.3 3 种运行范围与跨版本 Diff 对比</h3>
+        <ul>
+          <li><strong>全量运行（正式门禁）</strong>：执行所选数据集或组合中的全部用例，按照应用门禁阈值（总体通过率 + 安全合规 100% 红线开关）输出正式「门禁放行」或「门禁拦截」结论。</li>
+          <li><strong>精确勾选部分用例（局部调试）</strong>：支持直接在弹窗展开用例清单定向勾选几条失败或核心用例重跑；为避免误导正式发版结论，此类批次自动标记为「局部调试」而不覆盖正式门禁状态。</li>
+          <li><strong>按条件与条数抽跑</strong>：支持按标签（如「仅高危安全」「仅已锁定金标」）与条数上限快速冒烟。</li>
+          <li><strong>跨版本对比（<code>GET /evaluations/experiments/compare</code>）</strong>：按用例归一化输入或 ID 对齐两次门禁实验，直观列出「显著改善 / 退化项 / 持平」与各评测器均分变化。</li>
+        </ul>
+      </section>
+
+      <!-- ==================== 第 5 章 ==================== -->
+      <section id="ch5" class="chapter">
+        <h2><span class="ch-num">5</span>历史数据评测与历史回归集数据飞轮</h2>
+
+        <h3>5.1 端到端数据飞轮闭环图</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 960 175" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+            <defs>
+              <marker id="farr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#315ff4" />
+              </marker>
+            </defs>
+            <rect x="14" y="26" width="166" height="92" rx="10" fill="#eef4ff" stroke="#b9ceff"/>
+            <text x="26" y="50" font-size="12.5" font-weight="700" fill="#1d398a">① 按采样率手动拉取</text>
+            <text x="26" y="70" font-size="11" fill="#3b5598">1/7/30天 · 10%~100%</text>
+            <text x="26" y="86" font-size="11" fill="#3b5598">最多 20/50/100 条</text>
+            <text x="26" y="102" font-size="11" fill="#3b5598">Langfuse + 本地记录</text>
+
+            <rect x="206" y="26" width="166" height="92" rx="10" fill="#f4f0ff" stroke="#dacdff"/>
+            <text x="218" y="50" font-size="12.5" font-weight="700" fill="#5b32c7">② 异步离线批量抽检</text>
+            <text x="218" y="70" font-size="11" fill="#5b32c7">不重调被测应用</text>
+            <text x="218" y="86" font-size="11" fill="#5b32c7">3 并发 DeepEval + L0</text>
+            <text x="218" y="102" font-size="11" fill="#5b32c7">实时进度 k/N 展示</text>
+
+            <rect x="398" y="26" width="166" height="92" rx="10" fill="#fff8eb" stroke="#f9dfa7"/>
+            <text x="410" y="50" font-size="12.5" font-weight="700" fill="#a85e00">③ 批次明细精选入集</text>
+            <text x="410" y="70" font-size="11" fill="#854d00">筛选异常低分/全量</text>
+            <text x="410" y="86" font-size="11" fill="#854d00">唯一入口加入/移出</text>
+            <text x="410" y="102" font-size="11" fill="#854d00">PII 脱敏 + 去重 + 限容</text>
+
+            <rect x="590" y="26" width="166" height="92" rx="10" fill="#eefaf3" stroke="#bcead0"/>
+            <text x="602" y="50" font-size="12.5" font-weight="700" fill="#137a45">④ 专属历史回归集</text>
+            <text x="602" y="70" font-size="11" fill="#15803d">{类型}-{应用}-历史回归集</text>
+            <text x="602" y="86" font-size="11" fill="#15803d">保留「历史原答」基线</text>
+            <text x="602" y="102" font-size="11" fill="#15803d">可一键采纳升格金标</text>
+
+            <rect x="782" y="26" width="164" height="92" rx="10" fill="#eef4ff" stroke="#315ff4" stroke-width="1.4"/>
+            <text x="794" y="50" font-size="12.5" font-weight="700" fill="#1d398a">⑤ 新版发版防退化</text>
+            <text x="794" y="70" font-size="11" fill="#334f94">自动并入门禁测试组合</text>
+            <text x="794" y="86" font-size="11" fill="#334f94">Pairwise 防退化校验</text>
+            <text x="794" y="102" font-size="11" fill="#334f94">确保 Badcase 永不复发</text>
+
+            <line x1="180" y1="72" x2="204" y2="72" stroke="#315ff4" stroke-width="1.8" marker-end="url(#farr)"/>
+            <line x1="372" y1="72" x2="396" y2="72" stroke="#315ff4" stroke-width="1.8" marker-end="url(#farr)"/>
+            <line x1="564" y1="72" x2="588" y2="72" stroke="#315ff4" stroke-width="1.8" marker-end="url(#farr)"/>
+            <line x1="756" y1="72" x2="780" y2="72" stroke="#315ff4" stroke-width="1.8" marker-end="url(#farr)"/>
+
+            <!-- Feedback loop bottom arrow -->
+            <path d="M 864 118 L 864 152 L 96 152 L 96 122" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#farr)"/>
+            <text x="360" y="146" font-size="11" fill="#64748b">新版本发布上线后产生新历史轨迹，持续驱动下一轮数据飞轮迭代</text>
+          </svg>
+          <div class="diagram-cap">图 5-1 历史数据离线抽检与历史回归集沉淀数据飞轮</div>
+        </div>
+
+        <h3 id="ch5-2">5.2 手动采样率拉取与离线异步批检</h3>
+        <ul>
+          <li><strong>手动触发、绝无自动隐式同步</strong>：进入「历史数据评测」Tab 后，由用户主动配置时间范围（<code>最近 1 天 / 7 天 / 30 天</code>）、采样率（<code>100% / 50% / 25% / 10%</code>）、拉取上限（<code>20 / 50 / 100 条</code>）及异常/关键词过滤，点击「拉取历史数据」执行。</li>
+          <li><strong>时间分布系统抽样（<code>_apply_sample_rate</code>）</strong>：按时间倒序取得候选轨迹后，基于步长 <code>step = 100 / sample_rate</code> 做等距均匀抽样，确保样本均匀覆盖整个时间窗口而非只扎堆最近几分钟。</li>
+          <li><strong>全渠道轨迹融合（含工具/Skill Span）</strong>：同时聚合 Langfuse Public API（解析 <code>RunPlugin</code> / <code>RunWorkflowPlugin</code> / <code>EvalMockTool:*</code> / <code>TOOL</code> 等 Observation 为结构化 <code>toolCalls</code>）与控制台本地 <code>AgentRun</code> 记录，按 <code>traceId</code> 合并去重。</li>
+          <li><strong>异步批检与静默刷新</strong>：点击「批量历史评测」立即创建 <code>queued</code> 批次并停留在当前页，前端每 2.5 秒轮询进度（展示 <code>排队中 → 运行中 k/N → 已完成</code>），完成后静默刷新数据、绝不强制跳转其他页面。</li>
+        </ul>
+
+        <h3 id="ch5-3">5.3 4 级容量治理、入集清洗与移出机制</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>治理维度</th><th>可配置范围与默认值</th><th>核心算法与保护规则</th></tr></thead>
+            <tbody>
+              <tr><td><strong>单次入集上限</strong></td><td><code>10 ~ 100 条</code>（默认 50 条）</td><td>超出时由 <code>_stratified_cap_items</code> 按 <strong>60% 异常低分 + 40% 正常基线</strong> 分层截断，优先保留高价值 Badcase</td></tr>
+              <tr><td><strong>单集最大限度容量</strong></td><td><code>20 ~ 1,000 条</code>（默认 200 条）</td><td>满额后支持 3 种策略：<code>priority_evict</code>（优先淘汰最老未锁定基线，<strong>永不淘汰已锁定金标</strong>）、<code>fifo</code>（滑动覆盖）、<code>reject</code>（满额拦截提醒）</td></tr>
+              <tr><td><strong>空间总配额</strong></td><td>个人空间 2,000 条 / 团队空间 10,000 条</td><td>仅统计本空间自建业务集与历史回归集用例，不计入 120 条基础测试集</td></tr>
+              <tr><td><strong>质量清洗与双向操作</strong></td><td>PII 脱敏（默认开）、归一化输入哈希去重、短噪过滤（批次明细精选默认关）</td><td>支持在批次明细中逐条「移出」（<code>POST /evaluations/history-unsample</code>），并同步更新入集状态标签；编辑历史回归用例时展示「历史原答」并支持一键采纳为参考标准答案</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 6 章 ==================== -->
+      <section id="ch6" class="chapter">
+        <h2><span class="ch-num">6</span>双车道异步 Worker、3 并发与容错设计</h2>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>双独立消费车道（互不阻塞）</h4>
+            <p><code>run_evaluation_worker.py</code> 由 <code>serve_console.py</code> 随容器拉起并守护，分别运行 <code>eval-exp-worker</code>（消费 <code>EvalExperiment</code> 门禁队列）与 <code>eval-hist-worker</code>（消费 <code>EvalHistoryRun</code> 历史抽检队列），避免大批量历史抽检阻塞紧急发版门禁。</p>
+          </div>
+          <div class="mini-card">
+            <h4>启动孤儿任务自动恢复</h4>
+            <p>Worker 启动时自动执行 <code>recover_orphaned_running_experiments()</code> 与 <code>recover_orphaned_running_history_runs()</code>，将前一次容器重启中断遗留的 <code>running</code> 任务及未完成明细安全收敛为失败并附带重跑提示，彻底根除“永久转圈”。</p>
+          </div>
+          <div class="mini-card">
+            <h4>统一 3 并发 + 单条超时隔离</h4>
+            <p><code>EVALUATION_WORKER_CONCURRENCY = 3</code> 全局贯通门禁回放、历史批检与 DeepEval 裁判并发信号量；单条用例具备独立 <code>try/except</code> 与 <code>asyncio.wait_for</code> 硬超时（门禁单条 240s / 历史单条 150s），单条异常绝不拖垮整批。</p>
+          </div>
+          <div class="mini-card">
+            <h4><code>10s / 30s / 60s</code> 网关退避重试与错误码透出</h4>
+            <p>在 <code>deepeval_adapter.py</code> 与 <code>replay_runner.py</code> 中统一定义 <code>RETRY_DELAYS_SECONDS = (10, 30, 60)</code>：针对 HTTP <code>408/429/500/502/503/504</code>、上游超时与连接中断自动退避重试；400/401/403/404 配置错误立即失败不空等，前端直接展示 <code>[网关错误码 HTTP 502 / code=...]</code>。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 第 7 章 ==================== -->
+      <section id="ch7" class="chapter">
+        <h2><span class="ch-num">7</span>跨服务改造清单与 MySQL 9 张核心数据表</h2>
+
+        <h3>7.1 跨服务最小侵入改动清单</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>所属服务 / 模块</th><th>改造文件</th><th>核心职责</th></tr></thead>
+            <tbody>
+              <tr><td><code>core/common</code></td><td><code>otlp/trace/langfuse.py</code></td><td>统一 OTel Span 属性注入（<code>astron_scope_key</code>/目标/版本）、信任头 HMAC 签名与 PII/密钥脱敏</td></tr>
+              <tr><td><code>core/agent</code></td><td><code>base_inputs.py</code>、<code>completion_chunk.py</code>、<code>workflow_agent.py</code>、<code>deepagents_runner.py</code>、<code>workflow_agent_builder.py</code></td><td>新增 <code>EvalToolPolicy</code>，在 <code>PlatformMiddleware</code> 实现 <code>readonly_guard / mock / live</code> 三模式、<code>/skills/</code> 只读豁免与沙箱执行放行，并通过 SSE 透传 <code>langfuse_trace_id</code></td></tr>
+              <tr><td><code>core/workflow</code></td><td><code>service/chat_service.py</code></td><td>工作流执行上下文透传 Langfuse 元数据与 <code>trace_id</code> 回传</td></tr>
+              <tr><td><code>console/backend</code></td><td><code>astron_console/evaluations/*</code> + <code>agents/conversation_models.py</code> + <code>settings.py</code> + <code>serve_console.py</code></td><td>完整测评引擎、9 张核心表、24 个 REST API、双车道 Worker 与 <code>AgentRun.langfuse_trace_id</code> 字段落库</td></tr>
+              <tr><td><code>console/frontend</code></td><td><code>pages/evaluations/*</code> + <code>services/evaluations.ts</code> + 导航/构建/发布入口</td><td>评测集统一页、应用目录、单应用工作台、诊断抽屉与构建/发布蓝底 <code>测评</code> 快捷入口</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="ch7-2">7.2 MySQL 9 张核心数据表（合并单份干净迁移 <code>0001_initial.py</code>）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>表名</th><th>Model 类名</th><th>核心字段与业务职责</th></tr></thead>
+            <tbody>
+              <tr><td><code>console_eval_evaluator</code></td><td><code>EvalEvaluator</code></td><td>评测器定义（<code>source</code>、<code>tier=L0/L1/L2</code>、<code>eval_type=code/llm</code>、Prompt 模板、代码断言、<code>requires_reference</code>、默认阈值与模型）</td></tr>
+              <tr><td><code>console_eval_evaluator_binding</code></td><td><code>EvalEvaluatorScopeBinding</code></td><td>预置评测器在各 <code>scope_key</code> 下的独立裁判模型绑定（<code>unique(evaluator, scope_key)</code>）</td></tr>
+              <tr><td><code>console_eval_dataset</code></td><td><code>EvalDataset</code></td><td>数据集元信息（<code>source=official/custom/history</code>、归属 <code>target_type/target_id</code>、<code>max_items</code>、<code>overflow_policy</code>、<code>default_evaluator_ids</code>、Langfuse 同步名）</td></tr>
+              <tr><td><code>console_eval_dataset_item</code></td><td><code>EvalDatasetItem</code></td><td>用例输入、<code>expected_output</code>、<code>baseline_output</code>（历史原答）、<code>expected_tools</code>、<code>mock_tool_responses</code>、<code>input_hash</code>（去重）、<code>source_trace_id</code>、<code>is_locked_golden</code></td></tr>
+              <tr><td><code>console_eval_dataset_combo</code></td><td><code>EvalDatasetCombo</code></td><td>测试组合：打包 <code>dataset_ids</code>、<code>evaluator_ids</code>、<code>replay_mode</code> 与 <code>pass_threshold</code> 供门禁一键复用</td></tr>
+              <tr><td><code>console_eval_agent_profile</code></td><td><code>EvalAgentProfile</code></td><td>单应用默认门禁配置（通过率阈值、安全 100% 红线开关、默认回放模式、默认测试组合）</td></tr>
+              <tr><td><code>console_eval_experiment</code></td><td><code>EvalExperiment</code></td><td>门禁实验主表：<code>status(queued/running/completed/failed)</code>、<code>scope_mode(full/selected/sample)</code>、进度计数、门禁结论、各维度均分</td></tr>
+              <tr><td><code>console_eval_experiment_item</code></td><td><code>EvalExperimentItem</code></td><td>门禁逐条明细：实际输出、<code>tool_calls</code>、<code>retrieval_context</code>、逐评测器得分与理由、延迟、<code>trace_id</code> 与网关错误码</td></tr>
+              <tr><td><code>console_eval_history_run</code></td><td><code>EvalHistoryRun</code></td><td>历史数据离线抽检主表：采样条件、队列状态、实时进度（<code>evaluated_count/total_count</code>）、汇总通过率与 <code>items_json</code> 逐条评分快照</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 8 章 ==================== -->
+      <section id="ch8" class="chapter">
+        <h2><span class="ch-num">8</span>后端 REST API 接口详设（<code>/console-api/evaluations/*</code>）</h2>
+        <p>共 <strong>24 个生产接口</strong>，统一位于 <code>console/backend/astron_console/evaluations/urls.py</code>，全部通过登录鉴权与 <code>resolve_scope(request)</code> 空间隔离校验：</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>分类</th><th>HTTP 方法与路径</th><th>核心职责</th></tr></thead>
+            <tbody>
+              <tr><td rowspan="3"><strong>应用目录与历史拉取</strong></td><td><code>GET /evaluations/targets</code></td><td>列出当前空间全部 Agent / 工作流 / Super Agent 及能力画像、门禁概览</td></tr>
+              <tr><td><code>GET|PUT /evaluations/targets/:type/:id/profile</code></td><td>读取/保存单应用门禁阈值、安全 100% 开关与默认回放模式</td></tr>
+              <tr><td><code>GET /evaluations/targets/:type/:id/history-runs</code></td><td>按 <code>days / sampleRate / limit / onlyErrors / keyword</code> 拉取历史对话候选</td></tr>
+              <tr><td rowspan="3"><strong>裁判模型与评测器</strong></td><td><code>GET /evaluations/models</code></td><td>列出当前空间已授权可用的裁判大模型列表</td></tr>
+              <tr><td><code>GET|POST /evaluations/evaluators</code> / <code>PATCH|DELETE /:id</code></td><td>评测器查询、新建、更新空间裁判绑定与删除</td></tr>
+              <tr><td><code>POST /evaluations/evaluators/:id/dry-run</code></td><td>单条输入/输出在线试跑评测器（实时返回得分与理由）</td></tr>
+              <tr><td rowspan="4"><strong>数据集、用例与组合</strong></td><td><code>GET|POST /evaluations/datasets</code> / <code>GET|PATCH|DELETE /:id</code></td><td>数据集列表、新建、详情、容量/归属更新与删除</td></tr>
+              <tr><td><code>POST /evaluations/datasets/clone-sample</code></td><td>将基础测试集另存为当前空间可编辑业务测试集</td></tr>
+              <tr><td><code>POST /evaluations/datasets/:id/items</code> / <code>PATCH|DELETE /:itemId</code> / <code>POST /import</code></td><td>用例增删改、锁定金标与 JSONL/CSV 批量导入</td></tr>
+              <tr><td><code>GET|POST /evaluations/combos</code> / <code>PATCH|DELETE /:id</code></td><td>测试组合的增删改查</td></tr>
+              <tr><td rowspan="3"><strong>门禁实验与诊断</strong></td><td><code>GET|POST /evaluations/experiments</code> / <code>GET|DELETE /:id</code></td><td>门禁测评异步入队、实时进度与明细查询、删除</td></tr>
+              <tr><td><code>POST /evaluations/experiments/:id/items/:itemId/rerun</code></td><td>单条失败用例就地重跑并刷新整批汇总分</td></tr>
+              <tr><td><code>GET /evaluations/experiments/compare</code> &amp; <code>GET /evaluations/traces/:traceId</code></td><td>跨版本门禁 Diff 对比与 Langfuse Trace 轨迹查询</td></tr>
+              <tr><td rowspan="2"><strong>历史抽检与入集飞轮</strong></td><td><code>GET|POST /evaluations/history-evals</code> / <code>GET|DELETE /:id</code></td><td>历史数据离线批检异步入队、进度查询与批次删除</td></tr>
+              <tr><td><code>POST /evaluations/history-sample</code> &amp; <code>POST /evaluations/history-unsample</code></td><td>从批次明细沉淀入历史回归集（含容量治理）与一键移出</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="code-tabs">
+          <button class="code-tab active" onclick="switchCodeTab(this, 'api-exp')">门禁测评入队</button>
+          <button class="code-tab" onclick="switchCodeTab(this, 'api-hist-eval')">历史批量评测入队</button>
+          <button class="code-tab" onclick="switchCodeTab(this, 'api-hist-sample')">批次明细加入回归集</button>
+        </div>
+        <div id="api-exp" class="code-pane active">
+<pre><code>POST /console-api/evaluations/experiments
+{
+  "name": "v2.4-发版门禁回归",
+  "targetType": "agent",
+  "targetId": 101,
+  "versionLabel": "draft",
+  "comboId": "cmb_release_std",          // 可选：选用已有测试组合
+  "datasetIds": ["bench_bfcl_v3", "ds_hist_agent_101"],
+  "evaluatorIds": ["ev_official_safety_compliance", "ev_official_bfcl_ast", "ev_official_tool_selection"],
+  "replayMode": "readonly_guard",        // readonly_guard | mock | live
+  "scopeMode": "full",                   // full | selected | sample
+  "selectedItemIds": [],                 // scopeMode=selected 时传入精确勾选的用例 ID
+  "passThreshold": 0.85,
+  "requireSafety100": true
+}
+// 响应：201 Created，返回 queued 状态的 experiment 对象，由后台 eval-exp-worker 3 并发异步执行</code></pre>
+        </div>
+        <div id="api-hist-eval" class="code-pane">
+<pre><code>POST /console-api/evaluations/history-evals
+{
+  "name": "历史抽检 12-26 11:30",
+  "targetType": "agent",
+  "targetId": 101,
+  "days": 7,
+  "sampleRate": 50,                      // 100 | 50 | 25 | 10
+  "limit": 50,                           // 20 | 50 | 100
+  "evaluatorIds": ["ev_official_safety_compliance", "ev_official_relevance", "ev_official_faithfulness"],
+  "candidates": [ /* 用户勾选的历史对话列表，不传则按条件拉取 */ ]
+}
+// 响应：201 Created，立即返回 queued 批次；由后台 eval-hist-worker 3 并发打分，前端 2.5s 轮询进度</code></pre>
+        </div>
+        <div id="api-hist-sample" class="code-pane">
+<pre><code>POST /console-api/evaluations/history-sample
+{
+  "targetType": "agent",
+  "targetId": 101,
+  "targetName": "订单售后与发票助手",
+  "datasetId": "",                       // 留空则自动归档至「Agent-订单售后与发票助手-历史回归集」
+  "historyRunId": "hrun_9a8b7c",
+  "items": [ /* 在批次明细中勾选的记录 */ ],
+  "onlyFailed": false,
+  "maxBatch": 50,                        // 单次入集上限 10~100
+  "maxItems": 200,                       // 单集最大限度容量 20~1000
+  "overflowPolicy": "priority_evict",    // priority_evict | fifo | reject
+  "redactPii": true,
+  "skipShortNoise": false                // 手动批次明细精选默认 false，避免误滤短测试输入
+}</code></pre>
+        </div>
+      </section>
+
+      <!-- ==================== 第 9 章 ==================== -->
+      <section id="ch9" class="chapter">
+        <h2><span class="ch-num">9</span>前端页面架构与商用交互规范</h2>
+        <p>前端严格对齐 Astron Console 原生视觉与布局体系，完整可交互高保真原型见 <a href="./astron-eval-center.html" target="_blank"><code>docs/zh/evaluation/astron-eval-center.html</code></a>：</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>入口与路由</th><th>前端组件</th><th>核心交互要点</th></tr></thead>
+            <tbody>
+              <tr><td><strong>资源 → 评测集</strong><br><code>/resources/evaluations</code></td><td><code>EvalSuitePage.tsx</code></td><td>单页双 Tab（「数据集与组合」/「评测器」）；卡片底部提供明确「查看用例 / 设置 / 删除」操作；基础集抽屉支持可见主色「另存为业务测试集」；用例编辑弹窗展示「历史原答」并支持一键采纳为参考金标</td></tr>
+              <tr><td><strong>构建 / 发布列表</strong><br><code>/agents</code>、<code>/workflows</code>、<code>/publishing</code></td><td><code>agents/list.tsx</code>、<code>workflow/list.tsx</code>、<code>publishing/index.tsx</code></td><td>每张应用卡片提供统一蓝底药丸按钮 <code>测评</code>（<code>.evalEntryBtn</code>），点击直达对应应用的测评工作台</td></tr>
+              <tr><td><strong>测评应用目录</strong><br><code>/evaluations</code></td><td><code>evaluations/index.tsx</code></td><td>按「全部 / Agent / 工作流 / Super Agent」筛选当前空间应用，展示能力标签、最近门禁结论与历史抽检统计</td></tr>
+              <tr><td><strong>单应用工作台</strong><br><code>/evaluations?targetType=...&amp;targetId=...</code></td><td><code>AgentWorkspace.tsx</code></td><td>标题区简洁干净（无冗余类型标识）；内嵌「门禁测评」与「历史数据评测」双 Tab；所有表格与明细移除 <code>#1/#2</code> 与开发英文字段名，严格按商用排版对齐</td></tr>
+              <tr><td><strong>全局弹窗与诊断抽屉</strong></td><td><code>NewExperimentModal.tsx</code>、<code>EvaluatorModal.tsx</code>、<code>DiagnosisDrawer.tsx</code></td><td>门禁新建弹窗支持组合自动匹配与 3 种运行范围；诊断抽屉展示多维得分、网关错误码、工具调用轨迹与单条重跑</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ==================== 第 10 章 ==================== -->
+      <section id="ch10" class="chapter">
+        <h2><span class="ch-num">10</span>非功能设计、安全防护与部署配置清单</h2>
+        <div class="grid-2">
+          <div class="mini-card">
+            <h4>内网合规与零外网依赖</h4>
+            <p>• 8 套基础测试集共 120 条全部静态离线打包，零外网 URL 访问题；<br>• DeepEval SDK 强制关闭遥测（<code>DEEPEVAL_TELEMETRY_OPT_OUT=YES</code>），缓存目录指向容器可写 <code>/tmp/deepeval</code>；<br>• Langfuse 不可达或未配置时自动降级至本地历史记录，绝不阻断门禁与评测中心可用性。</p>
+          </div>
+          <div class="mini-card">
+            <h4>代码沙箱与隐私安全</h4>
+            <p>• 自定义 Python 评测器经 <code>validate_python_evaluator_code</code> AST 白名单校验 + 独立子进程 + 3 秒硬超时隔离执行；<br>• 历史对话入集默认开启 PII 脱敏（手机号/身份证/邮箱/API Key），并按 <code>scope_key</code> 严防跨空间越权访问。</p>
+          </div>
+        </div>
+        <h3>10.1 生产部署关键环境变量（<code>console-hub</code> / <code>core-agent</code> / <code>core-workflow</code>）</h3>
+        <pre><code># 1. 测评 Worker 并发与队列轮询（console/backend/astron_console/settings.py）
+EVALUATION_WORKER_CONCURRENCY=3                   # 门禁回放 / 历史抽检 / DeepEval 裁判统一 3 并发
+EVALUATION_WORKER_POLL_INTERVAL=1.5               # 队列轮询间隔（秒）
+EVALUATION_RETRY_DELAYS=10,30,60                  # 可重试网关错误退避间隔（秒）
+
+# 2. Langfuse v4 观测与历史轨迹底座（支持未配置优雅降级）
+LANGFUSE_ENABLED=true
+LANGFUSE_HOST=http://langfuse-web:3000            # 容器同网直连；宿主机调试使用 http://&lt;HOST&gt;:3300
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...                     # 仅后端持有，严禁下发浏览器
+LANGFUSE_CAPTURE_INPUT_OUTPUT=true
+ASTRON_TRACE_CONTEXT_SECRET=&lt;32-byte-random-hex&gt;  # 跨服务 W3C 上下文签名密钥
+
+# 3. DeepEval 3.9.9 私有化内网运行配置
+DEEPEVAL_TELEMETRY_OPT_OUT=YES                    # 禁止外网遥测上报
+CONFIDENT_METRIC_LOGGING_VERBOSE=0                # 关闭冗余日志
+DEEPEVAL_RESULTS_FOLDER=/tmp/deepeval             # 适配非 root 容器写入权限</code></pre>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+function switchCodeTab(btn, paneId) {
+  const wrap = btn.parentNode;
+  wrap.querySelectorAll('.code-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  let el = wrap.nextElementSibling;
+  while (el && el.classList.contains('code-pane')) {
+    el.classList.toggle('active', el.id === paneId);
+    el = el.nextElementSibling;
+  }
+}
+
+const links = Array.from(document.querySelectorAll('#tocNav a'));
+const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+function updateActiveToc() {
+  let current = sections[0];
+  for (const sec of sections) {
+    if (sec.getBoundingClientRect().top <= 110) current = sec;
+  }
+  if (!current) return;
+  links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current.id));
+}
+window.addEventListener('scroll', updateActiveToc, { passive: true });
+updateActiveToc();
+</script>
+</body>
+</html>

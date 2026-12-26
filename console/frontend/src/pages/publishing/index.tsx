@@ -12,7 +12,7 @@ import {
   Tag,
   message,
 } from 'antd';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Member } from '@/services/super-agents';
 import {
   ApiOutlined,
@@ -20,6 +20,7 @@ import {
   CheckCircleFilled,
   CopyOutlined,
   DeploymentUnitOutlined,
+  ExperimentOutlined,
   LinkOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -107,6 +108,15 @@ const resourceNames: Record<Bot['resourceKind'], string> = {
 };
 const resourceKey = (bot: Bot): string =>
   `${bot.resourceKind}:${bot.resourceId}`;
+const evalPathForBot = (bot: Bot): string => {
+  if (bot.resourceKind === 'workflow') {
+    return `/evaluation/workflows/${bot.workflowId ?? bot.resourceId}`;
+  }
+  if (bot.resourceKind === 'super-agent') {
+    return `/evaluation/super-agents/${bot.botId ?? bot.resourceId}`;
+  }
+  return `/evaluation/agents/${bot.botId ?? bot.resourceId}`;
+};
 
 function ReleaseDetails({
   initial,
@@ -724,6 +734,7 @@ function ReleaseDetails({
 }
 
 function PublishingCatalog() {
+  const navigate = useNavigate();
   const { spaceId, enterpriseId, spaceType } = useSpaceStore();
   const [bots, setBots] = useState<Bot[]>([]);
   const [search, setSearch] = useState('');
@@ -1026,9 +1037,23 @@ function PublishingCatalog() {
                             </div>
                           </td>
                           <td>
-                            <Button onClick={() => setSelected(bot)}>
-                              管理发布
-                            </Button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <Button
+                                size="small"
+                                icon={<ExperimentOutlined />}
+                                style={{
+                                  borderColor: '#d6e2ff',
+                                  background: '#f2f6ff',
+                                  color: '#3159d9',
+                                }}
+                                onClick={() => navigate(evalPathForBot(bot))}
+                              >
+                                测评
+                              </Button>
+                              <Button size="small" onClick={() => setSelected(bot)}>
+                                管理发布
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}

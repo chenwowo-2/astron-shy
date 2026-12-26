@@ -259,6 +259,45 @@
   margin: 8px 9px;
 }
 
+.subGroupToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 39px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--console-ink);
+  font-weight: 550;
+  transition: background-color 150ms ease;
+
+  &:hover {
+    background: var(--nav-hover);
+  }
+}
+
+.subGroupToggleActive {
+  color: #2548ac;
+  font-weight: 650;
+}
+
+.subGroupArrow {
+  font-size: 11px;
+  color: #536580;
+  transition: transform 150ms ease;
+}
+
+.subGroupChildren {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 14px;
+  padding-left: 10px;
+  border-left: 1.5px solid #d5dfef;
+}
+
 .navigation .documentation {
   margin: 6px 10px 10px;
   color: #536580;

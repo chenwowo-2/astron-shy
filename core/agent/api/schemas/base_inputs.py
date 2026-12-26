@@ -18,6 +18,17 @@ class SavedToolCall(BaseModel):
     content: str = Field(max_length=32100)
 
 
+class EvalToolPolicy(BaseModel):
+    """Tool execution safety policy during offline evaluation replay."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["live", "readonly_guard", "mock"] = "live"
+    mock_responses: dict[str, Any] = Field(default_factory=dict)
+    readonly_allowlist: list[str] = Field(default_factory=list, max_length=128)
+    allow_skill_tools: bool = False
+
+
 class MetaDataInputs(BaseModel):
     """extra inputs"""
 
@@ -32,6 +43,14 @@ class MetaDataInputs(BaseModel):
     space_id: int | None = Field(default=None, ge=1)
     source: str = Field(default="", max_length=64)
     session_id: str = Field(default="", max_length=128)
+    version_id: str = Field(default="", max_length=64)
+    eval_env: str = Field(default="", max_length=40)
+    experiment_id: str = Field(default="", max_length=128)
+    experiment_name: str = Field(default="", max_length=256)
+    dataset_id: str = Field(default="", max_length=128)
+    dataset_item_id: str = Field(default="", max_length=128)
+    expected_output: str = Field(default="", max_length=32000, exclude=True, repr=False)
+    eval_tool_policy: EvalToolPolicy | None = Field(default=None)
     steering: bool = False
     tool_checkpoint: bool = False
     tool_recovery: list[SavedToolCall] | None = Field(

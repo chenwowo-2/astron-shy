@@ -237,6 +237,7 @@ function Catalog() {
                     <div className={styles.cardActions}>
                       <Link to={config}>配置</Link>
                       {row.ready && <Link to={chat}>对话</Link>}
+                      <Link to={`/evaluation/super-agents/${row.id}`}>测评</Link>
                       {row.canDelete && (
                         <Button
                           type="text"

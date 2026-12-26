@@ -12,6 +12,7 @@ import {
 } from 'antd';
 import {
   EllipsisOutlined,
+  ExperimentOutlined,
   PlusOutlined,
   ReloadOutlined,
   StarFilled,
@@ -325,6 +326,17 @@ export default function AgentList(): ReactElement {
                       </span>
                     )}
                     <div className={styles.cardMenus}>
+                      <button
+                        type="button"
+                        className={styles.evalEntryBtn}
+                        onClick={e => {
+                          e.stopPropagation();
+                          navigate(`/evaluation/agents/${agent.id}`);
+                        }}
+                      >
+                        <ExperimentOutlined />
+                        <span>测评</span>
+                      </button>
                       <Button
                         type="text"
                         aria-label={

@@ -148,6 +148,12 @@ _ALLOWED_ATTRIBUTE_KEYS = frozenset(
         "gen_ai.response.model",
         "gen_ai.tool.name",
         "langfuse.environment",
+        "langfuse.experiment.dataset.id",
+        "langfuse.experiment.description",
+        "langfuse.experiment.id",
+        "langfuse.experiment.item.id",
+        "langfuse.experiment.item.root_observation_id",
+        "langfuse.experiment.name",
         "langfuse.observation.completion_start_time",
         "langfuse.observation.cost_details",
         "langfuse.observation.level",
@@ -172,12 +178,17 @@ _ALLOWED_ATTRIBUTE_PREFIXES = (
     "astron.agent.",
     "astron.workflow.",
     "gen_ai.usage.",
+    "langfuse.experiment.metadata.",
     "langfuse.observation.metadata.",
     "langfuse.trace.metadata.",
 )
 _TRACE_ATTRIBUTE_KEYS = frozenset(
     {
         "langfuse.environment",
+        "langfuse.experiment.dataset.id",
+        "langfuse.experiment.description",
+        "langfuse.experiment.id",
+        "langfuse.experiment.name",
         "langfuse.release",
         "langfuse.session.id",
         "langfuse.trace.name",
@@ -187,7 +198,10 @@ _TRACE_ATTRIBUTE_KEYS = frozenset(
         "langfuse.version",
     }
 )
-_TRACE_ATTRIBUTE_PREFIXES = ("langfuse.trace.metadata.",)
+_TRACE_ATTRIBUTE_PREFIXES = (
+    "langfuse.experiment.metadata.",
+    "langfuse.trace.metadata.",
+)
 _JSON_ATTRIBUTE_KEYS = frozenset(
     {
         "langfuse.observation.cost_details",
@@ -752,20 +766,28 @@ def langfuse_trace_attributes(
     session_id: str = "",
     metadata: Any = None,
     tags: Any = None,
+    environment: str = "",
+    version: str = "",
+    experiment_attributes: Optional[Mapping[str, Any]] = None,
 ) -> dict[str, Any]:
     """Return trace-wide attributes suitable for baggage propagation."""
 
     config = LangfuseConfig.from_env()
     if not config.is_effectively_enabled:
         return {}
-    environment = config.environment if config.has_valid_environment else ""
+    requested_env = str(environment or "").strip()
+    if requested_env and _LANGFUSE_ENVIRONMENT_PATTERN.fullmatch(requested_env):
+        effective_env = requested_env
+    else:
+        effective_env = config.environment if config.has_valid_environment else ""
     attributes: dict[str, Any] = {}
     for key, value in (
         ("langfuse.trace.name", name),
         ("langfuse.user.id", user_id),
         ("langfuse.session.id", session_id),
-        ("langfuse.environment", environment),
+        ("langfuse.environment", effective_env),
         ("langfuse.release", config.release),
+        ("langfuse.version", version),
     ):
         serialized = serialize_langfuse_value(
             value, max_length=config.max_attribute_length
@@ -787,6 +809,28 @@ def langfuse_trace_attributes(
             "langfuse.trace.metadata", metadata, config.max_attribute_length
         )
     )
+    if isinstance(experiment_attributes, Mapping):
+        for exp_key in (
+            "langfuse.experiment.id",
+            "langfuse.experiment.name",
+            "langfuse.experiment.description",
+            "langfuse.experiment.dataset.id",
+        ):
+            serialized = serialize_langfuse_value(
+                experiment_attributes.get(exp_key),
+                max_length=config.max_attribute_length,
+            )
+            if serialized:
+                attributes[exp_key] = serialized
+        exp_meta = experiment_attributes.get("metadata")
+        if isinstance(exp_meta, Mapping):
+            attributes.update(
+                _metadata_attributes(
+                    "langfuse.experiment.metadata",
+                    exp_meta,
+                    config.max_attribute_length,
+                )
+            )
     return attributes
 
 
@@ -906,6 +950,7 @@ def _is_allowed_attribute(key: str, capture_input_output: bool) -> bool:
     if key in {
         "langfuse.observation.input",
         "langfuse.observation.output",
+        "langfuse.experiment.item.expected_output",
     }:
         return capture_input_output
     if key.startswith("langfuse.trace.") and key.endswith((".input", ".output")):
